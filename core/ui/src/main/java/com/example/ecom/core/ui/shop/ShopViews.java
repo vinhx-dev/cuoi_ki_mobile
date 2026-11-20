@@ -73,13 +73,14 @@ public final class ShopViews {
     public static ImageView image(Context c,ShopProduct p,int height) {
         ImageView i=new ImageView(c);
         i.setImageResource(icon(p.category));
-        i.setBackground(background(0xFFFFF4EA,12,c));
-        i.setPadding(dp(c,30),dp(c,24),dp(c,30),dp(c,24));
-        i.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        i.setContentDescription("Ảnh minh họa "+p.name+"; chưa có ảnh thực tế");
+        i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        i.setContentDescription("Ảnh "+p.name);
         if(p.imageUrl!=null && !p.imageUrl.isEmpty()) {
             com.example.ecom.core.ui.image.InlineImageLoader.load(i,p.imageUrl,icon(p.category));
-            i.setContentDescription("Ảnh "+p.name);
+        } else {
+            i.setBackground(background(0xFFFFF4EA,12,c));
+            i.setPadding(dp(c,16),dp(c,16),dp(c,16),dp(c,16));
+            i.setScaleType(ImageView.ScaleType.FIT_CENTER);
         }
         i.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(c,height)));
         return i;
@@ -93,7 +94,7 @@ public final class ShopViews {
         card.setCardBackgroundColor(Color.WHITE);
         LinearLayout l=column(c);
         l.setBackgroundColor(Color.WHITE);
-        l.addView(image(c,p,152));
+        l.addView(image(c,p,220));
         TextView name=text(c,p.name,14,true);
         name.setMinLines(2);
         name.setMaxLines(2);

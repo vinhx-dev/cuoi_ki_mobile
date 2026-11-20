@@ -52,7 +52,7 @@ public class ProductDetailFragment extends BaseFragment {
         )));
         vm.product.observe(getViewLifecycleOwner(),p-> {
             content.removeAllViews();
-            content.addView(ShopViews.image(c,p,285));
+            content.addView(ShopViews.image(c,p,400));
             TextView price=ShopViews.heading(c,Formatter.money(p.price));
             price.setTextColor(ShopViews.ORANGE);
             content.addView(price);
@@ -65,10 +65,31 @@ public class ProductDetailFragment extends BaseFragment {
             description.setLineSpacing(ShopViews.dp(c,4),1);
             description.setPadding(0,ShopViews.dp(c,12),0,0);
             content.addView(description);
-            TextView note=ShopViews.text(c,p.isSample()?"Sản phẩm mẫu · Hình minh họa, chưa có ảnh thực tế. Không thể đặt mua sản phẩm mẫu.":"Hình minh họa · Ảnh sản phẩm thực tế cần được bổ sung.",12,false);
-            note.setTextColor(ShopViews.MUTED);
-            note.setPadding(0,ShopViews.dp(c,12),0,0);
-            content.addView(note);
+
+            // Thông số chi tiết sản phẩm
+            com.google.android.material.card.MaterialCardView specsCard=new com.google.android.material.card.MaterialCardView(c);
+            specsCard.setRadius(ShopViews.dp(c,12));
+            specsCard.setCardElevation(0);
+            specsCard.setStrokeWidth(ShopViews.dp(c,1));
+            specsCard.setStrokeColor(0xFFE5E7EB);
+            specsCard.setCardBackgroundColor(0xFFFFF9F5);
+            LinearLayout specsLayout=ShopViews.column(c);
+            int specPad=ShopViews.dp(c,14);
+            specsLayout.setPadding(specPad,specPad,specPad,specPad);
+            
+            specsLayout.addView(ShopViews.text(c,"📌 Thông tin chi tiết sản phẩm",15,true));
+            specsLayout.addView(ShopViews.text(c,"• Chất liệu: " + p.material,14,false));
+            specsLayout.addView(ShopViews.text(c,"• Màu sắc: " + p.color,14,false));
+            specsLayout.addView(ShopViews.text(c,"• Kiểu dáng: " + p.style,14,false));
+            specsLayout.addView(ShopViews.text(c,"• Hướng dẫn chọn size: " + p.sizeGuide,14,false));
+            if(p.tags!=null && !p.tags.isEmpty()) {
+                specsLayout.addView(ShopViews.text(c,"• Thẻ: " + String.join(" ", p.tags),13,false));
+            }
+            specsCard.addView(specsLayout);
+            LinearLayout.LayoutParams specsLp=new LinearLayout.LayoutParams(-1,-2);
+            specsLp.setMargins(0,ShopViews.dp(c,14),0,ShopViews.dp(c,14));
+            content.addView(specsCard,specsLp);
+
             content.addView(ShopViews.heading(c,"Sản phẩm tương tự"));
             LinearLayout related=ShopViews.row(c);
             int count=0;

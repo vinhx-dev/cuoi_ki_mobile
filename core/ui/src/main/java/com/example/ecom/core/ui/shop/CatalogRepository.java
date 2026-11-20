@@ -16,7 +16,28 @@ public final class CatalogRepository {
         if(raw instanceof JSONObject)category=((JSONObject)raw).optString("name",category);
         else if(raw instanceof String)category=(String)raw;
         String image=j.isNull("image")?j.optString("imageUrl",""):j.optString("image","");
-        ShopProduct p=new ShopProduct(j.optInt("id"),j.optString("name"),j.optLong("price"),j.optInt("quantity", j.optInt("stock")),category,j.optString("description"), image, sizes(j.optJSONArray("size")));
+        
+        List<String> tagList = new ArrayList<>();
+        JSONArray tArr = j.optJSONArray("tags");
+        if (tArr != null) {
+            for (int k = 0; k < tArr.length(); k++) tagList.add(tArr.optString(k));
+        }
+
+        ShopProduct p=new ShopProduct(
+            j.optInt("id"),
+            j.optString("name"),
+            j.optLong("price"),
+            j.optInt("quantity", j.optInt("stock")),
+            category,
+            j.optString("description"),
+            image,
+            sizes(j.optJSONArray("size")),
+            j.optString("material", j.optString("chatLieu", "")),
+            j.optString("color", j.optString("mauSac", "")),
+            j.optString("style", j.optString("kieuDang", "")),
+            j.optString("sizeGuide", j.optString("huongDanChonSize", "")),
+            tagList
+        );
         ShopCatalog.cache(p);
         return p;
     }
