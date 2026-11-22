@@ -31,4 +31,15 @@ public class ProductApi {
                 ApiClient.json("productId", productId, "quantity", quantity, "size", size),
                 data -> ((JSONObject) data).getInt("id"), cb);
     }
+
+    /** Ghi nhận hành vi xem chi tiết sản phẩm (VIEW) */
+    public void trackView(int productId) {
+        if (productId <= 0) return;
+        api.requestStrict("POST", "/products/" + productId + "/view", null,
+                ApiClient.json("productId", productId, "actionType", "VIEW"),
+                data -> null, new ApiCallback<Object>() {
+                    @Override public void onSuccess(Object result) {}
+                    @Override public void onError(String message, int code) {}
+                });
+    }
 }

@@ -98,9 +98,19 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
             JSONArray rows = ((JSONObject) data).getJSONArray("items");
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.getJSONObject(i);
-                int productId = row.getInt("productId");
-                ShopProduct product = new ShopProduct(productId, row.getString("name"),
-                        row.getLong("unitPrice"), 0, "", "", row.optString("image", ""));
+                int productId = row.optInt("productId", row.optInt("id"));
+                String name = row.optString("name", row.optString("productName", "Sản phẩm"));
+                long price = row.optLong("unitPrice", row.optLong("price", 0));
+                
+                String img = row.isNull("image") ? row.optString("imageUrl", row.optString("productImage", "")) : row.optString("image", "");
+                if (img.isEmpty() && row.has("product") && !row.isNull("product")) {
+                    JSONObject pObj = row.optJSONObject("product");
+                    if (pObj != null) {
+                        img = pObj.isNull("image") ? pObj.optString("imageUrl", "") : pObj.optString("image", "");
+                    }
+                }
+
+                ShopProduct product = new ShopProduct(productId, name, price, 0, "", "", img);
                 items.add(new LocalCart.CartItem(productId, row.isNull("size") ? "" : row.getString("size"),
                         Long.toString(row.getLong("id")), product, row.getInt("quantity")));
             }

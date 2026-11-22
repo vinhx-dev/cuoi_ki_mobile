@@ -21,7 +21,7 @@ public final class AuthNetwork {
  private AuthNetwork(Context context) {
   tokens=new TokenManager(context);
   // Refresh uses a separate client without an authenticator to avoid recursion/deadlock.
-  OkHttpClient plain=new OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor(chain -> {
+  OkHttpClient plain=new OkHttpClient.Builder().retryOnConnectionFailure(true).addInterceptor(chain -> {
    okhttp3.Response response=chain.proceed(chain.request());
    if(chain.request().url().encodedPath().endsWith("/auth/refresh")) {
     try {

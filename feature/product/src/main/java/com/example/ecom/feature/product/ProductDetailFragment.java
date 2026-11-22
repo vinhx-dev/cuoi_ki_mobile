@@ -9,6 +9,7 @@ import com.example.ecom.core.ui.base.BaseFragment;
 import com.example.ecom.core.ui.shop.*;
 import com.example.ecom.core.ui.format.Formatter;
 import com.google.android.material.button.MaterialButton;
+import com.example.ecom.feature.product.data.ProductApi;
 public class ProductDetailFragment extends BaseFragment {
     public ProductDetailFragment() {
         super(R.layout.fragment_product_detail);
@@ -135,7 +136,9 @@ public class ProductDetailFragment extends BaseFragment {
             }
         }
         );
-        vm.load(requireArguments().getInt(AppPages.ARG_PRODUCT_ID));
+        int targetId = requireArguments().getInt(AppPages.ARG_PRODUCT_ID);
+        vm.load(targetId);
+        new ProductApi(requireContext()).trackView(targetId);
     }
     private void openOptions(boolean buy) {
         if(getChildFragmentManager().findFragmentByTag("product_options")!=null)return;

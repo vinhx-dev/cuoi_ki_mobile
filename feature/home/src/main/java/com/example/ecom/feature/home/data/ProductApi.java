@@ -20,10 +20,11 @@ public class ProductApi {
         this.api = ApiClient.getInstance(context);
     }
 
-    /** GET /products/search?keyword= */
+    /** GET /products hoặc /products/search?keyword= */
     public void getProducts(String keyword, ApiCallback<List<Product>> cb) {
         Map<String, String> query = new HashMap<>();
         if (keyword != null && !keyword.trim().isEmpty()) query.put("keyword", keyword.trim());
-        api.requestStrict("GET", query.isEmpty() ? "/products/home" : "/products/search", query, null, data -> Product.listFromJson((JSONArray) data), cb);
+        String path = "/products/search";
+        api.requestStrict("GET", path, query, null, data -> Product.listFromJson((JSONArray) data), cb);
     }
 }

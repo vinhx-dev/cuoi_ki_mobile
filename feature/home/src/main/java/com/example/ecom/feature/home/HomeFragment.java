@@ -4,6 +4,7 @@ import android.view.*;
 import android.widget.*;
 import androidx.annotation.*;
 import androidx.recyclerview.widget.*;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.example.ecom.core.data.*;
 import com.example.ecom.core.navigation.*;
 import com.example.ecom.core.ui.base.BaseFragment;
@@ -20,6 +21,12 @@ public class HomeFragment extends BaseFragment {
         vm.category=requireArguments().getString("category","");
         if(state!=null)vm.query=state.getString("search",vm.query);
         else if(vm.query.isEmpty())vm.query=requireArguments().getString(AppPages.ARG_QUERY,"");
+
+        SwipeRefreshLayout swipeRefresh = view.findViewById(R.id.swipeRefreshLayout);
+        if (swipeRefresh != null) {
+            swipeRefresh.setOnRefreshListener(vm::refresh);
+        }
+
         LinearLayout host=view.findViewById(R.id.shopContent);
         RecyclerView grid=new RecyclerView(c);
         grid.setClipToPadding(false);
@@ -68,7 +75,7 @@ public class HomeFragment extends BaseFragment {
         note.setTextColor(ShopViews.MUTED);
         note.setPadding(0,0,0,ShopViews.dp(c,12));
         header.addView(note);
-        note.setOnClickListener(v->vm.refresh());
+        // Note click listener removed as requested.
         TextView empty=ShopViews.text(c,"",14,false);
         header.addView(empty);
         RecyclerView.Adapter<RecyclerView.ViewHolder> headerAdapter=new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -97,12 +104,23 @@ public class HomeFragment extends BaseFragment {
         grid.setAdapter(all);
         vm.products.observe(getViewLifecycleOwner(),list-> {
             products.submit(list);
+            if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
             empty.setText(list.isEmpty()&&!"Đang tải sản phẩm…".equals(vm.message.getValue())?"Chưa có sản phẩm phù hợp. Hãy thử từ khóa hoặc danh mục khác.":"");
         }
         );
-        vm.message.observe(getViewLifecycleOwner(),note::setText);
+        vm.message.observe(getViewLifecycleOwner(),msg -> {
+            note.setText(msg);
+            if (swipeRefresh != null && !"Đang tải sản phẩm…".equals(msg)) {
+                swipeRefresh.setRefreshing(false);
+            }
+        });
         bindSearchBar(vm.query,vm::search);
         vm.load();
+    }
+    @Override
+    public void onResume() {
+        super.onResume();
+        viewModel(HomeViewModel.class).refresh();
     }
     @Override public void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);

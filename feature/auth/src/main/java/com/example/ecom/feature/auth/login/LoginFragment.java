@@ -37,7 +37,10 @@ public class LoginFragment extends BaseFragment {
     if(s==403&&pending(m)) vm.resend(e,new ApiCallback<Object>(){
      public void onSuccess(Object o){openOtp(e,true);}
      public void onError(String message,int code){openOtp(e,false);}
-    });else submit.setEnabled(true);
+    });else {
+     submit.setEnabled(true);
+     toast(m != null && !m.isEmpty() ? m : "Đăng nhập thất bại");
+    }
    }
   });
  }

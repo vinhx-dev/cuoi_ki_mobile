@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.ecom.core.data.LocalCart;
 import com.example.ecom.core.ui.format.Formatter;
+import com.example.ecom.core.ui.image.InlineImageLoader;
 import com.example.ecom.feature.order.R;
 
 import java.util.ArrayList;
@@ -94,6 +95,20 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.VH> {
         h.productPrice.setText(Formatter.money(item.product != null ? item.product.price : 0));
         h.quantity.setText(String.valueOf(item.quantity));
 
+        if (h.imgProduct != null) {
+            String imgUrl = item.product != null ? item.product.imageUrl : "";
+            if (imgUrl != null && !imgUrl.trim().isEmpty()) {
+                h.imgProduct.setPadding(0, 0, 0, 0);
+                h.imgProduct.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                InlineImageLoader.load(h.imgProduct, imgUrl, R.drawable.ic_placeholder_clothing);
+            } else {
+                int p10 = (int) (10 * h.itemView.getContext().getResources().getDisplayMetrics().density);
+                h.imgProduct.setPadding(p10, p10, p10, p10);
+                h.imgProduct.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                h.imgProduct.setImageResource(R.drawable.ic_placeholder_clothing);
+            }
+        }
+
         h.checkBox.setOnCheckedChangeListener(null);
         h.checkBox.setChecked(item.checked);
         h.checkBox.setOnCheckedChangeListener((btn, isChecked) -> {
@@ -122,10 +137,11 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.VH> {
     static class VH extends RecyclerView.ViewHolder {
         final TextView productName, productSize, productPrice, quantity, btnMinus, btnPlus;
         final CheckBox checkBox;
-        final ImageView btnDelete;
+        final ImageView imgProduct, btnDelete;
 
         VH(View v) {
             super(v);
+            imgProduct = v.findViewById(R.id.imgProduct);
             productName = v.findViewById(R.id.textProductName);
             productSize = v.findViewById(R.id.textProductSize);
             productPrice = v.findViewById(R.id.textProductPrice);
