@@ -30,6 +30,18 @@ public class AdminProductFormFragment extends AdminFragment {
     private String imageData="", imageError;
     private boolean imageRemoved, encoding;
     private int imageRequest;
+    private Uri tryOnUri, pendingTryOnUri;
+    private String tryOnData = "", tryOnError;
+    private boolean tryOnRemoved, encodingTryOn;
+    private int tryOnRequest;
+    private final ActivityResultLauncher<String[]> pickTryOnImage=registerForActivityResult(
+        new ActivityResultContracts.OpenDocument(),uri -> {
+            if(uri==null) return;
+            try { requireContext().getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+            catch(SecurityException ignored) {}
+            if(root==null || !initialized) { pendingTryOnUri=uri; return; }
+            encodeTryOnImage(uri);
+        });
     private final ActivityResultLauncher<String[]> pickImage=registerForActivityResult(
         new ActivityResultContracts.OpenDocument(),uri -> {
             if(uri==null) return;
@@ -48,6 +60,8 @@ public class AdminProductFormFragment extends AdminFragment {
             draft=state.getBundle("draft"); original=state.getString("original","");
             String pending=state.getString("pendingImageUri");
             pendingImageUri=pending==null?null:Uri.parse(pending);
+            String pendingTryOn=state.getString("pendingTryOnUri");
+            pendingTryOnUri=pendingTryOn==null?null:Uri.parse(pendingTryOn);
         }
     }
     @Override protected int layout() { return R.layout.fragment_admin_product_form; }
@@ -71,6 +85,14 @@ public class AdminProductFormFragment extends AdminFragment {
             preview(); imageControls();
         });
         view.findViewById(R.id.btnSaveProduct).setOnClickListener(v -> save());
+        view.findViewById(R.id.btnChooseTryOnImage).setOnClickListener(v -> {
+            try { pickTryOnImage.launch(new String[]{"image/png","image/jpeg"}); }
+            catch(android.content.ActivityNotFoundException e) { toast("Không mở được bộ chọn ảnh PNG/JPG."); }
+        });
+        view.findViewById(R.id.btnRemoveTryOnImage).setOnClickListener(v -> {
+            tryOnRequest++; tryOnUri=null; pendingTryOnUri=null; tryOnRemoved=true;
+            encodingTryOn=false; tryOnError=null; tryOnData=""; imageControls();
+        });
         view.findViewById(R.id.btnCancelProduct).setOnClickListener(v -> requestLeave());
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { requestLeave(); }
@@ -91,6 +113,7 @@ public class AdminProductFormFragment extends AdminFragment {
             edit(R.id.inputStockLayout).setText(String.valueOf(source.stock));
             edit(R.id.inputDescriptionLayout).setText(source.description);
             imageData=source.image; selectedImageUri=null; imageRemoved=false; imageError=null;
+            tryOnUri=null; tryOnRemoved=false; tryOnData=""; tryOnError=null;
             edit(R.id.inputSizesLayout).setText(android.text.TextUtils.join(", ",source.sizes));
             edit(R.id.inputSoldCountLayout).setText(String.valueOf(source.soldCount));
             edit(R.id.inputForAiLayout).setText(source.forAI==null || source.forAI==org.json.JSONObject.NULL?"null":
@@ -102,6 +125,9 @@ public class AdminProductFormFragment extends AdminFragment {
                 selectedImageUri=selected==null?null:Uri.parse(selected);
                 imageRemoved=draft.getBoolean("imageRemoved");
                 if(imageRemoved) imageData="";
+                String tryOnSelected=draft.getString("tryOnUri");
+                tryOnUri=tryOnSelected==null?null:Uri.parse(tryOnSelected);
+                tryOnRemoved=draft.getBoolean("tryOnRemoved");
             }
             dropdown(); initialized=true; preview();
             if(draft==null) original=snapshot();
@@ -109,6 +135,8 @@ public class AdminProductFormFragment extends AdminFragment {
                 selectedImageUri=pendingImageUri; pendingImageUri=null; imageRemoved=false;
             }
             if(selectedImageUri!=null) encodeImage(); else imageControls();
+            if(pendingTryOnUri!=null) encodeTryOnImage(pendingTryOnUri);
+            else if(tryOnUri!=null) encodeTryOnImage(tryOnUri);
         });
     }
     private void dropdown() {
@@ -143,22 +171,45 @@ public class AdminProductFormFragment extends AdminFragment {
     private void imageControls() {
         if(root==null) return;
         boolean busy=adminViewModel.busy("product:"+id);
-        root.findViewById(R.id.btnSaveProduct).setEnabled(!busy && !encoding && imageError==null);
+        root.findViewById(R.id.btnSaveProduct).setEnabled(!busy && !encoding && !encodingTryOn && imageError==null && tryOnError==null);
         root.findViewById(R.id.btnAddImages).setEnabled(!busy && !encoding);
         root.findViewById(R.id.btnRemoveImage).setEnabled(!busy && !encoding
             && (selectedImageUri!=null || !imageData.isEmpty()));
         TextView info=root.findViewById(R.id.textImageInfo);
         info.setText(imageError!=null?imageError:getString(encoding?R.string.admin_image_encoding:
             imageData.isEmpty()?R.string.admin_image_empty:R.string.admin_image_ready));
+        boolean hasTryOn=!tryOnRemoved && (tryOnUri!=null || source!=null && source.hasTryOnImage);
+        TextView tryOnInfo=root.findViewById(R.id.textTryOnImageInfo);
+        tryOnInfo.setText(tryOnError!=null?tryOnError:getString(encodingTryOn?R.string.admin_try_on_image_encoding:
+            tryOnRemoved?R.string.admin_try_on_image_removed:tryOnUri!=null?R.string.admin_try_on_image_selected:
+            hasTryOn?R.string.admin_try_on_image_exists:R.string.admin_try_on_image_empty));
+        com.google.android.material.button.MaterialButton choose=root.findViewById(R.id.btnChooseTryOnImage);
+        choose.setText(hasTryOn?R.string.admin_change_try_on_image:R.string.admin_choose_try_on_image);
+        choose.setEnabled(!busy && !encodingTryOn);
+        View remove=root.findViewById(R.id.btnRemoveTryOnImage);
+        remove.setVisibility(hasTryOn || tryOnError!=null?View.VISIBLE:View.GONE); remove.setEnabled(!busy && !encodingTryOn);
+    }
+    private void encodeTryOnImage(Uri uri) {
+        int request=++tryOnRequest;
+        pendingTryOnUri=uri; encodingTryOn=true; tryOnError=null; imageControls();
+        AdminTryOnImageEncoder.encode(requireContext(),uri,(encoded,error) -> {
+            if(root==null || request!=tryOnRequest) return;
+            encodingTryOn=false; pendingTryOnUri=null; tryOnError=error;
+            if(error==null) { tryOnUri=uri; tryOnData=encoded; tryOnRemoved=false; }
+            else if(Objects.equals(tryOnUri,uri) && tryOnData.isEmpty()) tryOnUri=null;
+            imageControls();
+        });
     }
     private void save() {
-        if(!initialized || encoding || imageError!=null || adminViewModel.busy("product:"+id)) return;
+        if(!initialized || encoding || encodingTryOn || imageError!=null || tryOnError!=null || adminViewModel.busy("product:"+id)) return;
         for(int box:INPUTS) ((TextInputLayout)root.findViewById(box)).setError(null);
         String name=value(R.id.inputNameLayout);
         if(name.isEmpty()||name.length()>255) { error(R.id.inputNameLayout,R.string.admin_error_required); return; }
         AdminProduct p=new AdminProduct(); p.id=id; p.name=name; p.categoryId=categoryId;
         p.description=value(R.id.inputDescriptionLayout); p.image=imageData;
         p.includeImage=id==0 || !Objects.equals(imageData,source.image);
+        p.includeTryOnImage=tryOnRemoved || tryOnUri!=null && !tryOnData.isEmpty();
+        p.tryOnImage=tryOnRemoved?"":tryOnData;
         try {
             p.price=new BigDecimal(value(R.id.inputPriceLayout));
             if(p.price.signum()<0 || p.price.scale()>2 || p.price.compareTo(new BigDecimal("9999999999999.99"))>0)
@@ -187,12 +238,14 @@ public class AdminProductFormFragment extends AdminFragment {
         } catch(Exception e) { error(R.id.inputForAiLayout,R.string.admin_error_json); return; }
         this.<AdminProduct>action("product:"+id,cb -> adminViewModel.saveProduct(p,cb),saved -> {
             leaving=true; toast(getString(R.string.admin_saved)); AdminRouter.back(this);
-        },R.id.btnSaveProduct,R.id.btnCancelProduct,R.id.btnAddImages,R.id.btnRemoveImage);
+        },R.id.btnSaveProduct,R.id.btnCancelProduct,R.id.btnAddImages,R.id.btnRemoveImage,
+            R.id.btnChooseTryOnImage,R.id.btnRemoveTryOnImage);
     }
     private String snapshot() {
         StringBuilder result=new StringBuilder().append(categoryId);
         for(int input:INPUTS) result.append('|').append(value(input));
         result.append('|').append(imageRemoved?"removed":selectedImageUri==null?"original":selectedImageUri.toString());
+        result.append('|').append(tryOnRemoved?"removed":tryOnUri==null?"original":tryOnUri.toString());
         return result.toString();
     }
     private Bundle draft() {
@@ -200,6 +253,8 @@ public class AdminProductFormFragment extends AdminFragment {
         for(int input:INPUTS) state.putString(String.valueOf(input),value(input));
         if(selectedImageUri!=null) state.putString("imageUri",selectedImageUri.toString());
         state.putBoolean("imageRemoved",imageRemoved);
+        if(tryOnUri!=null) state.putString("tryOnUri",tryOnUri.toString());
+        state.putBoolean("tryOnRemoved",tryOnRemoved);
         return state;
     }
     private void requestLeave() {
@@ -212,11 +267,13 @@ public class AdminProductFormFragment extends AdminFragment {
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state); state.putString("original",original);
         if(pendingImageUri!=null) state.putString("pendingImageUri",pendingImageUri.toString());
+        if(pendingTryOnUri!=null) state.putString("pendingTryOnUri",pendingTryOnUri.toString());
         state.putBundle("draft",initialized && root!=null?draft():draft);
     }
     @Override public void onDestroyView() {
         if(initialized && root!=null) draft=draft();
         imageRequest++; encoding=false; imageData="";
+        tryOnRequest++; encodingTryOn=false; tryOnData="";
         initialized=false; super.onDestroyView();
     }
 }

@@ -7,9 +7,11 @@ Bộ hướng dẫn này dùng để cài dự án trên máy Windows mới: Pos
 | Phần | Repository | Trạng thái tại lần bàn giao này |
 |---|---|---|
 | Android Java | https://github.com/vinhx-dev/cuoi_ki_mobile | Nhánh `Mạnh` rồi `main`: API admin, giao diện mới, chọn ảnh và hiển thị Base64 |
-| Backend Spring Boot | https://github.com/vinhx-dev/cuoi_ki_mobile_be | Repo riêng, nhánh `Mạnh` rồi `main`: kiểm tra ảnh Base64, migration TEXT và launcher Windows. Gmail/JWT thật chỉ lưu local |
+| Backend Spring Boot | https://github.com/vinhx-dev/cuoi_ki_mobile_be | `main` trên GitHub hiện có `979d00b`. Phần kiểm tra Base64, migration TEXT và launcher ở commit local `b32f625` trên `Mạnh`, chưa push do tài khoản `BuiManh26` nhận HTTP 403. Gmail/JWT thật chỉ lưu local |
 
 **Clone backend vẫn cần cấu hình chạy local.** Dùng các file mẫu trong thư mục `backend/` của bộ hướng dẫn này để tạo `.env` và `application.properties`. Launcher `run-local.ps1` có trong repo backend; không mang khóa thật từ máy người khác sang.
+
+**Backend đang chờ quyền ghi GitHub.** Chủ repo cần cấp quyền ghi cho `BuiManh26` hoặc đăng nhập Git bằng tài khoản có quyền. Sau đó push commit `b32f625` lên `Mạnh` trước, rồi cập nhật `main`. Khi chỉ clone backend hiện tại, migration và launcher của đợt này chưa có trên GitHub; nhận source local từ người bàn giao hoặc chờ hoàn tất push. Các mô tả source backend bên dưới áp dụng cho commit local này.
 
 Một số mục trong README Android còn mô tả hợp đồng cũ. Luồng hiện tại đăng nhập bằng `email/password`; khi có khác biệt, đọc controller/DTO backend và `core/api/.../auth/AuthService.java`.
 

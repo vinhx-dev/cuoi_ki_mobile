@@ -1,6 +1,7 @@
 package com.example.ecom.core.navigation;
 
 import android.net.Uri;
+import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
 import androidx.navigation.NavController;
@@ -92,6 +93,24 @@ public final class AppRouter {
 
     public static void toProductDetail(Fragment from, int productId) {
         navigate(nav(from), "product/" + productId, fade());
+    }
+
+    /** Image is a remote URL or a small private file URI; never put a Base64 image in the back stack. */
+    public static void toVirtualTryOn(Fragment from, int productId, String name, String image) {
+        NavController controller = nav(from);
+        if (!isLoggedIn.getAsBoolean()) {
+            toLogin(controller);
+            return;
+        }
+        NavDestination destination = controller.getGraph().findNode(AppPages.VIRTUAL_TRY_ON);
+        if (destination == null) throw new IllegalStateException("Virtual try-on route is missing");
+        if (controller.getCurrentDestination() != null
+                && controller.getCurrentDestination().getId() == destination.getId()) return;
+        Bundle args = new Bundle();
+        args.putInt(AppPages.ARG_PRODUCT_ID, productId);
+        args.putString(AppPages.ARG_PRODUCT_NAME, name);
+        args.putString(AppPages.ARG_PRODUCT_IMAGE, image);
+        controller.navigate(destination.getId(), args, fade());
     }
 
     public static void toOrderDetail(Fragment from, int orderId) {

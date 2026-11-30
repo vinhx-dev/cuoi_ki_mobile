@@ -12,6 +12,9 @@ public final class AdminProduct {
     public BigDecimal price = BigDecimal.ZERO;
     public Object forAI = JSONObject.NULL;
     public boolean includeImage = true;
+    public boolean hasTryOnImage, includeTryOnImage;
+    /** Write-only: never supplied by product responses or saved in a Bundle. */
+    public String tryOnImage = "";
     public final List<String> sizes = new ArrayList<>();
 
     public static AdminProduct fromJson(JSONObject j) throws JSONException {
@@ -22,6 +25,7 @@ public final class AdminProduct {
         p.categoryId = j.optLong("categoryId");
         p.category = AdminJson.text(j, "categoryName");
         p.description = AdminJson.text(j, "description"); p.image = AdminJson.text(j, "image");
+        p.hasTryOnImage = j.optBoolean("hasTryOnImage");
         p.forAI = j.opt("forAI");
         JSONArray sizes = j.getJSONArray("size");
         for (int i = 0; i < sizes.length(); i++) p.sizes.add(sizes.getString(i));
@@ -34,6 +38,7 @@ public final class AdminProduct {
                 .put("categoryId", categoryId).put("soldCount", soldCount)
                 .put("forAI", forAI == null ? JSONObject.NULL : forAI);
         if (includeImage) body.put("image", image);
+        if (includeTryOnImage) body.put("tryOnImage", tryOnImage);
         return body;
     }
 }

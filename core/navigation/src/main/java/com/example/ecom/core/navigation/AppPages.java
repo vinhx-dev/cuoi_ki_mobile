@@ -37,6 +37,7 @@ public final class AppPages {
     public static final String ORDERS = "orders";
     public static final String PROFILE = "profile";
     public static final String PRODUCT_DETAIL = "product/{productId}";
+    public static final String VIRTUAL_TRY_ON = "virtual-try-on/{productId}";
     public static final String ORDER_DETAIL = "order/{orderId}";
     public static final String CART = "cart";
     public static final String VERIFY_OTP = "verify_otp?email={email}";
@@ -44,6 +45,8 @@ public final class AppPages {
     // Tên tham số (đọc bằng getArguments() trong Fragment)
     public static final String ARG_QUERY = "query";
     public static final String ARG_PRODUCT_ID = "productId";
+    public static final String ARG_PRODUCT_NAME = "productName";
+    public static final String ARG_PRODUCT_IMAGE = "productImage";
     public static final String ARG_ORDER_ID = "orderId";
     public static final String ARG_EMAIL = "email";
 
@@ -70,6 +73,10 @@ public final class AppPages {
         // ----- Trang chi tiết -----
         r.page(PRODUCT_DETAIL,  FEATURE + "product.ProductDetailFragment",      LayoutType.DETAIL, LOGIN_REQUIRED)
                 .intArg(ARG_PRODUCT_ID);
+        r.page(VIRTUAL_TRY_ON, FEATURE + "product.tryon.VirtualTryOnFragment", LayoutType.NONE, LOGIN_REQUIRED)
+                .intArg(ARG_PRODUCT_ID)
+                .stringArg(ARG_PRODUCT_NAME, "")
+                .stringArg(ARG_PRODUCT_IMAGE, "");
         r.page(ORDER_DETAIL,    FEATURE + "order.detail.OrderDetailFragment",   LayoutType.DETAIL, LOGIN_REQUIRED)
                 .intArg(ARG_ORDER_ID);
         r.page(CART,            FEATURE + "order.cart.CartFragment",            LayoutType.NONE,   LOGIN_REQUIRED);

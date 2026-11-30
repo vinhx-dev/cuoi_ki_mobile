@@ -10,7 +10,10 @@ import com.example.ecom.core.ui.shop.*;
 import com.example.ecom.core.ui.format.Formatter;
 import com.google.android.material.button.MaterialButton;
 import com.example.ecom.feature.product.data.ProductApi;
+import com.example.ecom.feature.product.tryon.TryOnImages;
 public class ProductDetailFragment extends BaseFragment {
+    private boolean preparingTryOn;
+    private int tryOnRequest;
     public ProductDetailFragment() {
         super(R.layout.fragment_product_detail);
     }
@@ -41,7 +44,11 @@ public class ProductDetailFragment extends BaseFragment {
         LinearLayout.LayoutParams buyLp=new LinearLayout.LayoutParams(0,-2,1);
         buyLp.setMarginStart(ShopViews.dp(c,10));
         actions.addView(buy,buyLp);
-        host.addView(actions);
+        ((LinearLayout)view.findViewById(R.id.productPurchaseActions)).addView(actions);
+        MaterialButton tryOn=view.findViewById(R.id.btnVirtualTryOn);
+        tryOn.setEnabled(false);
+        tryOn.setOnClickListener(v->openTryOn());
+        getChildFragmentManager().setFragmentResultListener("open_try_on",getViewLifecycleOwner(),(key,result)->openTryOn());
         cart.setEnabled(false);
         buy.setEnabled(false);
         cart.setOnClickListener(v->openOptions(false));
@@ -53,6 +60,7 @@ public class ProductDetailFragment extends BaseFragment {
         )));
         vm.product.observe(getViewLifecycleOwner(),p-> {
             content.removeAllViews();
+            tryOn.setEnabled(!preparingTryOn);
             content.addView(ShopViews.image(c,p,400));
             TextView price=ShopViews.heading(c,Formatter.money(p.price));
             price.setTextColor(ShopViews.ORANGE);
@@ -144,5 +152,26 @@ public class ProductDetailFragment extends BaseFragment {
         if(getChildFragmentManager().findFragmentByTag("product_options")!=null)return;
         ShopProduct p=viewModel(ProductDetailViewModel.class).product.getValue();
         if(p!=null)ProductOptionBottomSheet.create(p.id,buy).show(getChildFragmentManager(),"product_options");
+    }
+    private void openTryOn() {
+        ShopProduct p=viewModel(ProductDetailViewModel.class).product.getValue();
+        if(p==null || preparingTryOn) return;
+        View original=getView();
+        int request=++tryOnRequest;
+        preparingTryOn=true;
+        original.findViewById(R.id.btnVirtualTryOn).setEnabled(false);
+        TryOnImages.prepareNavigation(requireContext(),p.imageUrl,source->{
+            if(request!=tryOnRequest) return;
+            preparingTryOn=false;
+            if(getView()!=original) return;
+            original.findViewById(R.id.btnVirtualTryOn).setEnabled(true);
+            if(!isResumed()) return;
+            AppRouter.toVirtualTryOn(this,p.id,p.name,source);
+        });
+    }
+    @Override public void onDestroyView() {
+        tryOnRequest++;
+        preparingTryOn=false;
+        super.onDestroyView();
     }
 }

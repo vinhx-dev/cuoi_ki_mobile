@@ -24,28 +24,38 @@ public final class InlineImageLoader {
     };
     private InlineImageLoader() {}
 
+    public interface Callback { void onLoaded(Bitmap bitmap); }
+
     public static void load(ImageView view,String source,int placeholder) {
         Object request=new Object();
         view.setTag(request); view.setImageResource(placeholder);
-        if(source==null || source.isEmpty()) return;
         WeakReference<ImageView> target=new WeakReference<>(view);
+        fetch(source,bitmap -> {
+            ImageView current=target.get();
+            if(current!=null && current.getTag()==request && bitmap!=null) current.setImageBitmap(bitmap);
+        });
+    }
+
+    /** Returns a decoded image (or null), on the main thread, for screens that must validate it. */
+    public static void fetch(String source,Callback callback) {
+        if(source==null || source.trim().isEmpty()) {
+            MAIN.post(() -> callback.onLoaded(null));
+            return;
+        }
         POOL.execute(() -> {
+            Bitmap bitmap=null;
             try {
                 String key=key(source);
-                Bitmap bitmap=CACHE.get(key);
+                bitmap=CACHE.get(key);
                 if(bitmap==null) {
                     bitmap=decode(read(source));
-                    if(bitmap==null) return;
-                    CACHE.put(key,bitmap);
+                    if(bitmap!=null) CACHE.put(key,bitmap);
                 }
-                Bitmap result=bitmap;
-                MAIN.post(() -> {
-                    ImageView current=target.get();
-                    if(current!=null && current.getTag()==request) current.setImageBitmap(result);
-                });
-            } catch(Exception ignored) {
-                // A missing or invalid image keeps the existing placeholder.
+            } catch(Exception | OutOfMemoryError ignored) {
+                // Invalid images are reported to the caller and keep existing placeholders.
             }
+            Bitmap result=bitmap;
+            MAIN.post(() -> callback.onLoaded(result));
         });
     }
 

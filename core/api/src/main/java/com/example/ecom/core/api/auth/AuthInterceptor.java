@@ -11,7 +11,8 @@ public final class AuthInterceptor implements Interceptor {
   return !(p.endsWith("/auth/login")||p.endsWith("/auth/register")||p.endsWith("/auth/verify-otp")||p.endsWith("/auth/resend-otp")||p.endsWith("/auth/refresh"));
  }
  @Override public Response intercept(Chain chain) throws IOException {
-  Request.Builder b=chain.request().newBuilder().header("Accept","application/json");
+  Request.Builder b=chain.request().newBuilder();
+  if(chain.request().header("Accept")==null) b.header("Accept","application/json");
   if(chain.request().body()==null || chain.request().body().contentType()==null || chain.request().body().contentType().subtype().equals("json")) b.header("Content-Type","application/json");
   String token=tokens.getAccessToken();
   if(requiresAuth(chain.request())&&token!=null) b.header("Authorization","Bearer "+token);

@@ -17,6 +17,7 @@ import com.google.android.material.chip.*;
 public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
     private int quantity=1;
     private String size="";
+    private ProductDetailViewModel detailViewModel;
     public static ProductOptionBottomSheet create(int id,boolean buy) {
         ProductOptionBottomSheet s=new ProductOptionBottomSheet();
         Bundle b=new Bundle();
@@ -27,9 +28,13 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
     }
     @Override public void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
+        detailViewModel=new ViewModelProvider(requireParentFragment()).get(ProductDetailViewModel.class);
         if(state!=null) {
             quantity=state.getInt("quantity",1);
             size=state.getString("size","");
+        } else {
+            quantity=detailViewModel.selectedQuantity();
+            size=detailViewModel.selectedSize();
         }
     }
     @Override public void onSaveInstanceState(@NonNull Bundle out) {
@@ -91,6 +96,7 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         stepper.addView(plus,new LinearLayout.LayoutParams(ShopViews.dp(c,64),-2));
         content.addView(stepper);
         Runnable render=()-> {
+            detailViewModel.rememberOptions(quantity,size);
             count.setText(String.valueOf(quantity));
             total.setText(Formatter.money(product.price*quantity));
             minus.setEnabled(quantity>1);
@@ -133,12 +139,19 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
             chip.setChipStrokeWidth(ShopViews.dp(c,1));
             chip.setChecked(label.equals(size));
             chip.setOnCheckedChangeListener((b,checked)-> {
-                if(checked)size=label;
+                if(checked) { size=label; detailViewModel.rememberOptions(quantity,size); }
             }
             );
             sizes.addView(chip);
         }
         content.addView(sizes);
+        View tryOn=inflater.inflate(R.layout.view_product_try_on_button,content,false);
+        tryOn.setOnClickListener(v->{
+            detailViewModel.rememberOptions(quantity,size);
+            dismiss();
+            getParentFragmentManager().setFragmentResult("open_try_on",new Bundle());
+        });
+        content.addView(tryOn);
         TextView error=ShopViews.text(c,"",13,false);
         error.setTextColor(0xFFB3261E);
         content.addView(error);

@@ -11,8 +11,16 @@ public class ProductDetailViewModel extends AndroidViewModel {
     public final MutableLiveData<String> error=new MutableLiveData<>();
     public final MutableLiveData<Boolean> ordering=new MutableLiveData<>(false);
     private int loadedId=Integer.MIN_VALUE;
-    public ProductDetailViewModel(@NonNull Application app) {
+    private final SavedStateHandle savedState;
+    public ProductDetailViewModel(@NonNull Application app, SavedStateHandle savedState) {
         super(app);
+        this.savedState=savedState;
+    }
+    public int selectedQuantity() { Integer value=savedState.get("optionQuantity"); return value==null?1:value; }
+    public String selectedSize() { String value=savedState.get("optionSize"); return value==null?"":value; }
+    public void rememberOptions(int quantity,String size) {
+        savedState.set("optionQuantity",quantity);
+        savedState.set("optionSize",size);
     }
     public void load(int id) {
         if(loadedId==id&&product.getValue()!=null)return;
