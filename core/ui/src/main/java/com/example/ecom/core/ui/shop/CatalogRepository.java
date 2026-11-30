@@ -43,6 +43,18 @@ public final class CatalogRepository {
                 tagList
         );
         ShopCatalog.cache(p);
+
+        Object rawForAi = j.opt("forAI");
+        if (rawForAi == null || rawForAi == JSONObject.NULL) {
+            rawForAi = j.opt("for_ai");
+        }
+        if (rawForAi != null && rawForAi != JSONObject.NULL) {
+            String forAi = rawForAi.toString();
+            if (!forAi.trim().isEmpty()) {
+                ShopCatalog.putForAi(p.id, forAi);
+            }
+        }
+
         return p;
     }
 
@@ -91,5 +103,18 @@ public final class CatalogRepository {
             return;
         }
         api.requestStrict("GET", "/products/" + id, null, null, data -> parse((JSONObject) data), cb);
+    }
+
+    public void syncUserActivities(long userId, String activitiesJsonArray, ApiCallback<Void> cb) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("userId", userId);
+            body.put("activities", new JSONArray(activitiesJsonArray));
+
+            // Đổi "/users/" + userId + "/activities" và key JSON ở trên theo đúng format Vĩnh gửi
+            api.requestStrict("POST", "/users/" + userId + "/activities", null, body, data -> null, cb);
+        } catch (JSONException e) {
+            if (cb != null) cb.onError("Lỗi định dạng JSON hoạt động", 400);
+        }
     }
 }

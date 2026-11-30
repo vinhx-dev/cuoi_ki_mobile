@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 public final class ShopCatalog {
@@ -19,6 +20,18 @@ public final class ShopCatalog {
             Arrays.asList("Áo", "Quần", "Váy", "Giày", "Túi xách", "Phụ kiện", "Đồng hồ", "Mũ"));
 
     private static final Map<Integer, ShopProduct> PRODUCTS = new LinkedHashMap<>();
+    private static final Map<Integer, String> FOR_AI_MAP = new ConcurrentHashMap<>();
+
+    public static void putForAi(int productId, String forAiJson) {
+        if (forAiJson != null && !forAiJson.trim().isEmpty()) {
+            FOR_AI_MAP.put(productId, forAiJson);
+        }
+    }
+
+    public static String getForAi(int productId) {
+        String val = FOR_AI_MAP.get(productId);
+        return val != null ? val : "";
+    }
 
     static {
         sample(-1, "Áo Khoác Hoodie", 250000, "Áo");

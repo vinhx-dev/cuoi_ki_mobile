@@ -173,6 +173,7 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
                 new CartApi(c).add(product.id, quantity, size, new ApiCallback<JSONObject>() {
                     @Override public void onSuccess(JSONObject cart) {
                         if (getView() != scroll) return;
+                        UserActivityTracker.recordActivity(c, product.id, UserActivityTracker.ACTION_CART);
                         Toast.makeText(c, "Đã thêm vào giỏ hàng", Toast.LENGTH_SHORT).show();
                         dismiss();
                     }

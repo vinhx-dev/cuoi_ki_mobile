@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.ecom.core.data.LocalCart;
 import com.example.ecom.core.data.ShopProduct;
+import com.example.ecom.core.data.UserActivityTracker;
 import com.example.ecom.core.api.ApiCallback;
 import com.example.ecom.core.api.ApiClient;
 import org.json.JSONArray;
@@ -297,6 +298,11 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
                             new ApiCallback<Integer>() {
                                 @Override public void onSuccess(Integer count) {
                                     busy = false;
+                                    for (LocalCart.CartItem item : adapter.getItems()) {
+                                        if (item.checked) {
+                                            UserActivityTracker.recordActivity(requireContext(), item.productId, UserActivityTracker.ACTION_PURCHASE);
+                                        }
+                                    }
                                     if (getView() == null) return;
                                     if (getView() != view) {
                                         loadCartItems();
