@@ -1,5 +1,8 @@
 package com.example.ecom.feature.product;
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 import androidx.annotation.*;
@@ -66,9 +69,6 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         LinearLayout title=ShopViews.row(c);
         TextView heading=ShopViews.text(c,buy?"Mua ngay":"Thêm vào giỏ hàng",20,true);
         title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        MaterialButton close=ShopViews.button(c,"Đóng");
-        close.setOnClickListener(v->dismiss());
-        title.addView(close);
         content.addView(title);
         if(product==null) {
             content.addView(ShopViews.text(c,"Không thể tải sản phẩm. Vui lòng đóng và mở lại.",14,false));
@@ -88,12 +88,14 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         summary.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         content.addView(summary);
         LinearLayout stepper=ShopViews.row(c);
-        MaterialButton minus=ShopViews.button(c,"−"),plus=ShopViews.button(c,"+");
+        TextView minus=quantityButton(c,"−",R.string.product_decrease_quantity);
+        TextView plus=quantityButton(c,"+",R.string.product_increase_quantity);
         TextView count=ShopViews.text(c,"",18,true);
         count.setGravity(Gravity.CENTER);
-        stepper.addView(minus,new LinearLayout.LayoutParams(ShopViews.dp(c,64),-2));
+        int touchSize=ShopViews.dp(c,48);
+        stepper.addView(minus,new LinearLayout.LayoutParams(touchSize,touchSize));
         stepper.addView(count,new LinearLayout.LayoutParams(ShopViews.dp(c,56),-2));
-        stepper.addView(plus,new LinearLayout.LayoutParams(ShopViews.dp(c,64),-2));
+        stepper.addView(plus,new LinearLayout.LayoutParams(touchSize,touchSize));
         content.addView(stepper);
         Runnable render=()-> {
             detailViewModel.rememberOptions(quantity,size);
@@ -118,25 +120,18 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         ChipGroup sizes=new ChipGroup(c);
         sizes.setSingleSelection(true);
         sizes.setSelectionRequired(true);
+        int[][] sizeStates={{android.R.attr.state_checked},{}};
+        ColorStateList sizeBackground=new ColorStateList(sizeStates,new int[]{ShopViews.ORANGE,0xFFEDEEF0});
+        ColorStateList sizeText=new ColorStateList(sizeStates,new int[]{0xFFFFFFFF,ShopViews.TEXT});
         for (String label : product.sizes) {
             Chip chip=new Chip(c);
             chip.setId(View.generateViewId());
             chip.setText(label);
             chip.setCheckable(true);
             chip.setCheckedIconVisible(false);
-            chip.setChipBackgroundColor(new android.content.res.ColorStateList(new int[][] {
-                new int[] {
-                    android.R.attr.state_checked
-                }
-                ,new int[] {
-                }
-            }
-            ,new int[] {
-                0xFFFFE5D1,0xFFF8F9FA
-            }
-            ));
-            chip.setChipStrokeColor(android.content.res.ColorStateList.valueOf(ShopViews.ORANGE));
-            chip.setChipStrokeWidth(ShopViews.dp(c,1));
+            chip.setChipBackgroundColor(sizeBackground);
+            chip.setTextColor(sizeText);
+            chip.setChipStrokeWidth(0);
             chip.setChecked(label.equals(size));
             chip.setOnCheckedChangeListener((b,checked)-> {
                 if(checked) { size=label; detailViewModel.rememberOptions(quantity,size); }
@@ -197,6 +192,21 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         }
         );
         return scroll;
+    }
+
+    private TextView quantityButton(Context context, String symbol, @StringRes int label) {
+        TextView button=ShopViews.text(context,symbol,24,true);
+        button.setGravity(Gravity.CENTER);
+        button.setContentDescription(getString(label));
+        button.setTextColor(new ColorStateList(
+                new int[][]{{-android.R.attr.state_enabled},{}},
+                new int[]{ShopViews.MUTED,0xFF000000}));
+        TypedValue background=new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground,background,true)) {
+            button.setBackgroundResource(background.resourceId);
+        }
+        button.setFocusable(true);
+        return button;
     }
     @Override public void onStart() {
         super.onStart();

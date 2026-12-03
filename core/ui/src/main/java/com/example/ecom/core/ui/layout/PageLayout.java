@@ -190,7 +190,6 @@ public final class PageLayout {
     private void setupBottomBar() {
         BottomNavigationView bar = root.findViewById(R.id.bottomBar);
         if (bar == null) return;
-        bar.setItemActiveIndicatorEnabled(false);
 
         // Đánh dấu tab của trang hiện tại
         Bundle args = page.getArguments();

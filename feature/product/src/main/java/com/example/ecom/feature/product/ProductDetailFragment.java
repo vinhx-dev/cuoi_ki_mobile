@@ -70,34 +70,12 @@ public class ProductDetailFragment extends BaseFragment {
             stock.setPadding(0,ShopViews.dp(c,8),0,0);
             stock.setTextColor(ShopViews.MUTED);
             content.addView(stock);
-            TextView description=ShopViews.text(c,p.description,15,false);
-            description.setLineSpacing(ShopViews.dp(c,4),1);
-            description.setPadding(0,ShopViews.dp(c,12),0,0);
-            content.addView(description);
-
-            // Thông số chi tiết sản phẩm
-            com.google.android.material.card.MaterialCardView specsCard=new com.google.android.material.card.MaterialCardView(c);
-            specsCard.setRadius(ShopViews.dp(c,12));
-            specsCard.setCardElevation(0);
-            specsCard.setStrokeWidth(ShopViews.dp(c,1));
-            specsCard.setStrokeColor(0xFFE5E7EB);
-            specsCard.setCardBackgroundColor(0xFFFFF9F5);
-            LinearLayout specsLayout=ShopViews.column(c);
-            int specPad=ShopViews.dp(c,14);
-            specsLayout.setPadding(specPad,specPad,specPad,specPad);
-            
-            specsLayout.addView(ShopViews.text(c,"📌 Thông tin chi tiết sản phẩm",15,true));
-            specsLayout.addView(ShopViews.text(c,"• Chất liệu: " + p.material,14,false));
-            specsLayout.addView(ShopViews.text(c,"• Màu sắc: " + p.color,14,false));
-            specsLayout.addView(ShopViews.text(c,"• Kiểu dáng: " + p.style,14,false));
-            specsLayout.addView(ShopViews.text(c,"• Hướng dẫn chọn size: " + p.sizeGuide,14,false));
-            if(p.tags!=null && !p.tags.isEmpty()) {
-                specsLayout.addView(ShopViews.text(c,"• Thẻ: " + String.join(" ", p.tags),13,false));
+            if (p.description != null && !p.description.trim().isEmpty()) {
+                TextView description=ShopViews.text(c,p.description,15,false);
+                description.setLineSpacing(ShopViews.dp(c,4),1);
+                description.setPadding(0,ShopViews.dp(c,12),0,0);
+                content.addView(description);
             }
-            specsCard.addView(specsLayout);
-            LinearLayout.LayoutParams specsLp=new LinearLayout.LayoutParams(-1,-2);
-            specsLp.setMargins(0,ShopViews.dp(c,14),0,ShopViews.dp(c,14));
-            content.addView(specsCard,specsLp);
 
             content.addView(ShopViews.heading(c,"Sản phẩm tương tự"));
             LinearLayout related=ShopViews.row(c);

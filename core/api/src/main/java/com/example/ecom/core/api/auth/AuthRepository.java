@@ -12,6 +12,9 @@ public final class AuthRepository {
  public AuthRepository(Context c) {context=c.getApplicationContext();network=AuthNetwork.get(c);}
  private Map<String,String> body(String... values) {Map<String,String> m=new HashMap<>();for(int i=0;i<values.length;i+=2)m.put(values[i],values[i+1]);return m;}
  private <T> void run(Call<ApiResponse<T>> call,int expected,ApiCallback<T> cb) {
+  run(call,expected,true,cb);
+ }
+ private <T> void run(Call<ApiResponse<T>> call,int expected,boolean showToast,ApiCallback<T> cb) {
   call.enqueue(new Callback<ApiResponse<T>>() {
    public void onResponse(Call<ApiResponse<T>> c,Response<ApiResponse<T>> r) {
     ApiResponse<T> e=r.body();
@@ -20,10 +23,10 @@ public final class AuthRepository {
      com.google.gson.JsonObject error=com.google.gson.JsonParser.parseString(r.errorBody().string()).getAsJsonObject();
      if(error.has("message")&&!error.get("message").isJsonNull())message=error.get("message").getAsString();
     } catch(Exception ignored) {}
-    Toast.makeText(context,message,Toast.LENGTH_SHORT).show();
+    if(showToast) Toast.makeText(context,message,Toast.LENGTH_SHORT).show();
     if(r.code()==expected && e!=null && e.success) cb.onSuccess(e.data);else cb.onError(message,r.code());
    }
-   public void onFailure(Call<ApiResponse<T>> c,Throwable t) {String m="Không thể kết nối máy chủ. Vui lòng thử lại.";Toast.makeText(context,m,Toast.LENGTH_SHORT).show();cb.onError(m,-1);}
+   public void onFailure(Call<ApiResponse<T>> c,Throwable t) {String m="Không thể kết nối máy chủ. Vui lòng thử lại.";if(showToast) Toast.makeText(context,m,Toast.LENGTH_SHORT).show();cb.onError(m,-1);}
   });
  }
  public void register(String name,String email,String phone,String password,ApiCallback<Object> cb) {run(network.service.register(body("email",email,"password",password,"fullName",name,"phone",phone)),201,cb);}
@@ -33,7 +36,7 @@ public final class AuthRepository {
  });}
  public void verify(String email,String otp,ApiCallback<Object> cb) {run(network.service.verify(body("email",email,"otp",otp)),200,cb);}
  public void resend(String email,ApiCallback<Object> cb) {run(network.service.resend(body("email",email)),200,cb);}
- public void me(ApiCallback<User> cb) {run(network.service.me(),200,new ApiCallback<User>() {
+ public void me(ApiCallback<User> cb) {run(network.service.me(),200,false,new ApiCallback<User>() {
   public void onSuccess(User u) {if(u==null){cb.onError("Thiếu thông tin tài khoản",-1);return;}network.tokens.saveUser(u);cb.onSuccess(u);}
   public void onError(String m,int s) {if(s==401||s==404)network.tokens.clear();cb.onError(m,s);}
  });}
