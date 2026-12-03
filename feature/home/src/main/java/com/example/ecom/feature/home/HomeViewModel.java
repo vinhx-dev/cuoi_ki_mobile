@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.ecom.core.api.ApiCallback;
+import com.example.ecom.core.data.ProductRecommendationEngine;
 import com.example.ecom.core.data.ShopCatalog;
 import com.example.ecom.core.data.ShopProduct;
 import com.example.ecom.core.ui.shop.CatalogRepository;
@@ -77,6 +78,9 @@ public class HomeViewModel extends AndroidViewModel {
             @Override public void onSuccess(List<ShopProduct> result) {
                 if (token != request) return;
                 message.setValue("");
+                if (category.isEmpty() && query.isEmpty()) {
+                    result = ProductRecommendationEngine.getRecommendations(getApplication(), result);
+                }
                 products.setValue(result);
             }
 
@@ -91,6 +95,7 @@ public class HomeViewModel extends AndroidViewModel {
         message.setValue(error + " · Sản phẩm mẫu");
         List<ShopProduct> samples = ShopCatalog.filter(ShopCatalog.samples(), category, query);
         if (category.isEmpty() && query.isEmpty()) {
+            samples = ProductRecommendationEngine.getRecommendations(getApplication(), samples);
             samples = samples.subList(0, Math.min(6, samples.size()));
         }
         products.setValue(samples);

@@ -39,7 +39,6 @@ public class MainActivity extends AppCompatActivity {
 
         Context app = getApplicationContext();
         AppRouter.install(nav, () -> new SessionManager(app).isLoggedIn());
-
     }
 
     @Override

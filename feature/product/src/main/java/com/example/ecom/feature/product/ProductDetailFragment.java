@@ -53,6 +53,7 @@ public class ProductDetailFragment extends BaseFragment {
         cart.setOnClickListener(v->openOptions(false));
         buy.setOnClickListener(v->openOptions(true));
         getChildFragmentManager().setFragmentResultListener("purchase",getViewLifecycleOwner(),(key,result)->vm.placeOrder(result.getInt("quantity"),result.getString("size"),apiCallback(id-> {
+            UserActivityTracker.recordActivity(c, requireArguments().getInt(AppPages.ARG_PRODUCT_ID), UserActivityTracker.ACTION_PURCHASE);
             toast("Đã tạo đơn #"+id);
             AppRouter.toOrderDetail(this,id);
         }
@@ -145,6 +146,9 @@ public class ProductDetailFragment extends BaseFragment {
         );
         int targetId = requireArguments().getInt(AppPages.ARG_PRODUCT_ID);
         vm.load(targetId);
+        if (targetId > 0) {
+            UserActivityTracker.recordActivity(c, targetId, UserActivityTracker.ACTION_VIEW);
+        }
     }
     private void openOptions(boolean buy) {
         if(getChildFragmentManager().findFragmentByTag("product_options")!=null)return;
