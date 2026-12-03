@@ -21,7 +21,7 @@ public class OrderApi {
 
     /** GET /orders: đơn hàng của tôi */
     public void getMyOrders(ApiCallback<List<Order>> cb) {
-        api.requestStrict("GET", "/orders", null, null, data -> Order.listFromJson((JSONArray) data), cb);
+        api.getAllPages("/orders", null, data -> Order.listFromJson((JSONArray) data), cb);
     }
 
     /** GET /orders/{id} */
@@ -30,7 +30,7 @@ public class OrderApi {
     }
 
     public void cancelOrder(int id, ApiCallback<Order> cb) {
-        api.requestStrict("PATCH", "/orders/" + id + "/cancel", null, null,
+        api.requestStrict("POST", "/orders/" + id + "/cancel", null, null,
                 data -> Order.fromJson((JSONObject) data), cb);
     }
 }

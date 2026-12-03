@@ -27,8 +27,10 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
     private boolean productCrud;
     private boolean screenshots;
     private boolean imagesOnly;
+    private Bundle testArguments;
     @Override public void onCreate(Bundle args) {
         super.onCreate(args); productCrud="true".equals(args.getString("productCrud"));
+        testArguments=args;
         screenshots="true".equals(args.getString("screenshots"));
         imagesOnly="true".equals(args.getString("imagesOnly"));
         start();
@@ -81,10 +83,14 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
         AdminApi api=new AdminApi(getTargetContext());
         AdminProduct temporary=null;
         try {
-            String image=checkInlineImages();
+            String image=testArguments.getString("fixtureImageUrl",checkInlineImages());
             if(imagesOnly) {
                 result.putString("stream","PASS: local PNG/JPEG encoding, resize, Base64 preview and product image omission/clear semantics.\n");
                 finish(Activity.RESULT_OK,result); return;
+            }
+            if(testArguments.getString("email")!=null) {
+                this.<com.example.ecom.core.api.auth.AuthResponse>request(cb -> new AuthRepository(getTargetContext())
+                    .login(testArguments.getString("email"),testArguments.getString("password"),cb));
             }
             TokenManager tokens=new TokenManager(getTargetContext());
             User saved=tokens.getUser();
@@ -98,7 +104,7 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
             List<AdminCategory> categories=this.<List<AdminCategory>>request(api::categories);
             if(productCrud) {
                 AdminProduct qa=new AdminProduct();
-                qa.name="QA admin integration "+UUID.randomUUID();
+                qa.name=testArguments.getString("fixturePrefix","QA admin integration")+" "+UUID.randomUUID();
                 qa.price=new java.math.BigDecimal("123456.78"); qa.stock=3; qa.soldCount=0;
                 qa.description="Temporary integration check"; qa.sizes.add("QA-custom-size");
                 qa.image=image;
@@ -107,20 +113,47 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
                 temporary=this.<AdminProduct>request(cb -> api.saveProduct(qa,cb));
                 check(temporary.price.compareTo(qa.price)==0 && temporary.sizes.equals(qa.sizes),"POST product mapping");
                 check(temporary.forAI.toString().equals(qa.forAI.toString()),"forAI JSON lost");
-                check(image.equals(temporary.image),"POST did not return Base64 image");
+                String expectedImage=temporary.image;
+                check(testArguments.containsKey("fixtureImageUrl") ? image.equals(expectedImage)
+                    : expectedImage.startsWith("https://res.cloudinary.com/"),"POST image mapping");
+                if(!testArguments.containsKey("fixtureImageUrl")) {
+                    rememberUploadedImage(expectedImage);
+                    android.graphics.Bitmap jpeg=android.graphics.Bitmap.createBitmap(32,24,android.graphics.Bitmap.Config.RGB_565);
+                    jpeg.eraseColor(0xff2266aa);
+                    java.io.ByteArrayOutputStream encoded=new java.io.ByteArrayOutputStream();
+                    jpeg.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,encoded); jpeg.recycle();
+                    temporary.image="data:image/jpeg;base64,"+android.util.Base64.encodeToString(encoded.toByteArray(),android.util.Base64.NO_WRAP);
+                    temporary.includeImage=true;
+                    AdminProduct replacement=temporary;
+                    temporary=this.<AdminProduct>request(cb -> api.saveProduct(replacement,cb));
+                    check(temporary.image.startsWith("https://res.cloudinary.com/") && !temporary.image.equals(expectedImage),
+                        "JPEG replacement did not return a new Cloudinary URL");
+                    expectedImage=temporary.image;
+                    rememberUploadedImage(expectedImage);
+                }
                 temporary.price=new java.math.BigDecimal("234567.89"); temporary.stock=4;
                 temporary.includeImage=false;
                 AdminProduct update=temporary;
                 temporary=this.<AdminProduct>request(cb -> api.saveProduct(update,cb));
-                check(temporary.stock==4 && temporary.price.compareTo(update.price)==0,"PUT product mapping");
-                check(image.equals(temporary.image),"PUT without image did not preserve Base64");
+                check(temporary.stock==4 && temporary.price.compareTo(update.price)==0,"POST update product mapping");
+                check(expectedImage.equals(temporary.image),"Update without image did not preserve image URL");
                 AdminProduct fetched=this.<AdminProduct>request(cb -> api.product(update.id,cb));
-                check(image.equals(fetched.image),"GET did not return persisted Base64");
-                checkImageApiContract(temporary,image);
+                check(expectedImage.equals(fetched.image),"GET did not return persisted image URL");
+                checkImageApiContract(temporary,expectedImage);
             }
             List<AdminProduct> products=this.<List<AdminProduct>>request(api::products);
             List<AdminOrder> orders=this.<List<AdminOrder>>request(cb -> api.orders(null,null,cb));
             List<AdminCustomer> users=this.<List<AdminCustomer>>request(cb -> api.users("",null,cb));
+            if(testArguments.getString("targetUserId")!=null) {
+                long targetId=Long.parseLong(testArguments.getString("targetUserId"));
+                try {
+                    AdminCustomer blocked=this.<AdminCustomer>request(cb -> api.userStatus(targetId,"BLOCKED",cb));
+                    check("BLOCKED".equals(blocked.status),"POST user status did not block QA user");
+                } finally {
+                    AdminCustomer active=this.<AdminCustomer>request(cb -> api.userStatus(targetId,"ACTIVE",cb));
+                    check("ACTIVE".equals(active.status),"POST user status did not restore QA user");
+                }
+            }
             this.<JSONArray>request(api::topProducts);
             this.<JSONArray>request(api::categoryStats);
             for(String status:new String[]{"PENDING","SHIPPING","DELIVERED","CANCELLED"}) {
@@ -222,9 +255,17 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
                 waitUi(() -> text(com.example.ecom.feature.admin.R.id.metricProducts,String.valueOf(current.size())),"Dashboard did not refresh after cleanup");
                 screenshot("01-dashboard");
             }
-            result.putString("stream","PASS: server-confirmed admin session restore; dashboard, lists/filters, product form validation, users/detail/stats, revenue/top/category stats. Products="+products.size()+", orders="+orders.size()+", users="+users.size()+". Product detail/edit "+(products.isEmpty()?"SKIPPED (empty)":"PASS")+"; order detail/transitions "+(orders.isEmpty()?"SKIPPED (empty)":"detail PASS, mutations not run")+". Product API CRUD "+(productCrud?"PASS; Base64 product/category preserve, clear, raw input and invalid/oversized rejection PASS; temporary records deleted":"not run")+". Password login not run (saved session).\n");
+            result.putString("stream","PASS: server-confirmed admin session; dashboard, lists/filters, product form validation, users/detail/stats, revenue/top/category stats. Products="+products.size()+", orders="+orders.size()+", users="+users.size()+". Product detail/edit "+(products.isEmpty()?"SKIPPED (empty)":"PASS")+"; order detail "+(orders.isEmpty()?"SKIPPED (empty)":"PASS")+". Product API CRUD "+(productCrud?"PASS; POST product/category updates, URL image preserve/clear, price precision and sizes; temporary records deleted":"not run")+". Password login "+(testArguments.getString("email")!=null?"PASS":"not run (saved session)")+"; user status POST "+(testArguments.getString("targetUserId")!=null?"PASS":"not run")+".\n");
             finish(Activity.RESULT_OK,result);
         } catch(Throwable error) {
+            if(screenshots && activity!=null) {
+                try { screenshot("failure-admin"); } catch(Exception ignored) {}
+                runOnMainSync(() -> {
+                    TextView field=activity.findViewById(com.example.ecom.feature.admin.R.id.inputName);
+                    android.util.Log.e("AdminIntegrationQA",field==null?"Product name field missing":
+                        "Product name field shown="+field.isShown()+"; text="+field.getText());
+                });
+            }
             if(temporary!=null) {
                 long temporaryId=temporary.id;
                 try { this.<Void>request(cb -> api.deleteProduct(temporaryId,cb)); }
@@ -285,41 +326,43 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
             .requestStrict(method,path,null,body,data -> (JSONObject)data,cb));
     }
 
-    private void expectStatus(String method,String path,JSONObject body,int expected) throws Exception {
-        CountDownLatch done=new CountDownLatch(1); AtomicInteger status=new AtomicInteger(-2);
-        com.example.ecom.core.api.ApiClient.getInstance(getTargetContext()).requestStrict(method,path,null,body,data -> data,
-            new ApiCallback<Object>() {
-                public void onSuccess(Object ignored) { done.countDown(); }
-                public void onError(String message,int code) { status.set(code); done.countDown(); }
-            });
-        check(done.await(45,TimeUnit.SECONDS),"Image validation timeout");
-        check(status.get()==expected,"Expected image HTTP "+expected+", got "+status.get());
+    private void rememberUploadedImage(String image) throws java.io.IOException {
+        java.io.File directory=new java.io.File(getTargetContext().getExternalFilesDir(null),"admin-ui-qa");
+        directory.mkdirs();
+        java.io.File file=new java.io.File(directory,testArguments.getString("fixturePrefix")+"-cloudinary-assets.txt");
+        try(java.io.FileOutputStream output=new java.io.FileOutputStream(file,true)) {
+            output.write((image+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
     }
 
     private void checkImageApiContract(AdminProduct product,String image) throws Exception {
-        String path="/products/"+product.id;
+        String path="/products/"+product.id+"/update";
         JSONObject body=product.body();
-        for(String invalid:new String[]{"https://example.invalid/new.png","content://images/1","%%%",
-                image.replace("data:image/png;","data:image/jpeg;")})
-            expectStatus("PUT",path,body.put("image",invalid),400);
-        String oversized=android.util.Base64.encodeToString(new byte[2*1024*1024+1],android.util.Base64.NO_WRAP);
-        expectStatus("PUT",path,body.put("image",oversized),413);
-        check(raw("PUT",path,body.put("image","")).isNull("image"),"Product image was not cleared");
-        check(image.equals(raw("PUT",path,body.put("image",image.substring(image.indexOf(',')+1))).getString("image")),"Raw product Base64 not canonicalized");
+        String remoteImage="https://example.invalid/new.png";
+        check(remoteImage.equals(raw("POST",path,body.put("image",remoteImage)).getString("image")),"Product URL image mapping");
+        check(raw("POST",path,body.put("image","")).isNull("image"),"Product image was not cleared");
+        check(image.equals(raw("POST",path,body.put("image",image)).getString("image")),"Product image URL not restored");
         long categoryId=0;
         try {
-            JSONObject category=raw("POST","/categories",new JSONObject().put("name","QA Base64 "+UUID.randomUUID()).put("image",image));
+            JSONObject category=raw("POST","/categories",new JSONObject().put("name",testArguments.getString("fixturePrefix","QA Base64")+" "+UUID.randomUUID()).put("image",image));
             categoryId=category.getLong("id");
             check(image.equals(category.getString("image")),"Category POST image");
-            String categoryPath="/categories/"+categoryId;
+            String categoryPath="/categories/"+categoryId+"/update";
             JSONObject edit=new JSONObject().put("name",category.getString("name"));
-            check(image.equals(raw("PUT",categoryPath,edit).getString("image")),"Category omitted image not preserved");
-            expectStatus("PUT",categoryPath,edit.put("image","https://example.invalid/new.png"),400);
-            check(raw("PUT",categoryPath,edit.put("image","")).isNull("image"),"Category image was not cleared");
-            check(image.equals(raw("PUT",categoryPath,edit.put("image",image.substring(image.indexOf(',')+1))).getString("image")),"Raw category Base64 not canonicalized");
-            check(image.equals(raw("GET",categoryPath,null).getString("image")),"Category GET persisted Base64");
+            check(image.equals(raw("POST",categoryPath,edit).getString("image")),"Category omitted image not preserved");
+            check(remoteImage.equals(raw("POST",categoryPath,edit.put("image",remoteImage)).getString("image")),"Category URL image mapping");
+            check(raw("POST",categoryPath,edit.put("image","")).isNull("image"),"Category image was not cleared");
+            check(image.equals(raw("POST",categoryPath,edit.put("image",image)).getString("image")),"Category image URL not restored");
+            JSONArray categories=this.<JSONArray>request(cb -> com.example.ecom.core.api.ApiClient.getInstance(getTargetContext())
+                .requestStrict("GET","/categories",null,null,data -> (JSONArray)data,cb));
+            boolean found=false;
+            for(int i=0;i<categories.length();i++) {
+                JSONObject value=categories.getJSONObject(i);
+                if(value.getLong("id")==categoryId) { check(image.equals(value.getString("image")),"Category GET image mismatch"); found=true; }
+            }
+            check(found,"Category missing from list");
         } finally {
-            if(categoryId!=0) raw("DELETE","/categories/"+categoryId,null);
+            if(categoryId!=0) raw("POST","/categories/"+categoryId+"/delete",null);
         }
     }
 }

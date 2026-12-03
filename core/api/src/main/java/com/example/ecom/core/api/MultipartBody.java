@@ -17,6 +17,7 @@ public class MultipartBody implements RequestBody {
     private final String boundary = "----EcomBoundary" + UUID.randomUUID().toString().replace("-", "");
     private final Map<String, String> fields;
     private final List<FilePart> files;
+    private String jsonData;
 
     /**
      * @param fields các trường chữ (có thể null)
@@ -27,6 +28,12 @@ public class MultipartBody implements RequestBody {
         this.files = files != null ? files : Collections.emptyList();
     }
 
+    public static MultipartBody withJsonData(String json, List<FilePart> files) {
+        MultipartBody body = new MultipartBody(null, files);
+        body.jsonData = json;
+        return body;
+    }
+
     @Override
     public String contentType() {
         return "multipart/form-data; boundary=" + boundary;
@@ -34,6 +41,12 @@ public class MultipartBody implements RequestBody {
 
     @Override
     public void writeTo(OutputStream out) throws IOException {
+        if (jsonData != null) {
+            write(out, "--" + boundary + "\r\n");
+            write(out, "Content-Disposition: form-data; name=\"data\"\r\n");
+            write(out, "Content-Type: application/json; charset=UTF-8\r\n\r\n");
+            write(out, jsonData + "\r\n");
+        }
         for (Map.Entry<String, String> field : fields.entrySet()) {
             write(out, "--" + boundary + "\r\n");
             write(out, "Content-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n");

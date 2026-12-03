@@ -25,6 +25,6 @@ public class ProductApi {
         Map<String, String> query = new HashMap<>();
         if (keyword != null && !keyword.trim().isEmpty()) query.put("keyword", keyword.trim());
         String path = "/products/search";
-        api.requestStrict("GET", path, query, null, data -> Product.listFromJson((JSONArray) data), cb);
+        api.getAllPages(path, query, data -> Product.listFromJson((JSONArray) data), cb);
     }
 }

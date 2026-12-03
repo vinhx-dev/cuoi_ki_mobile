@@ -8,10 +8,15 @@ import android.util.Log;
 import com.example.ecom.core.data.SessionManager;
 
 import org.json.JSONException;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -99,6 +104,49 @@ public final class ApiClient {
         requestInternal(method, path, query, jsonOrNull(body), parser, cb, false);
     }
 
+    /** Existing list screens consume every cursor page, including results beyond the first 20. */
+    public <T> void getAllPages(String path, Map<String, String> query,
+                                Parser<List<T>> parser, ApiCallback<List<T>> cb) {
+        Map<String, String> filters = query == null ? new HashMap<>() : new HashMap<>(query);
+        filters.remove("page");
+        filters.remove("cursor");
+        filters.put("paginationType", "cursor");
+        filters.putIfAbsent("size", "100");
+        class Loader {
+            final List<T> items = new ArrayList<>();
+            final Set<String> cursors = new HashSet<>();
+            void load(String cursor) {
+                Map<String, String> params = new HashMap<>(filters);
+                if (cursor != null) params.put("cursor", cursor);
+                requestStrict("GET", path, params, null, data -> {
+                    if (!(data instanceof JSONObject)) throw new JSONException("Expected paginated response");
+                    JSONObject page = (JSONObject) data;
+                    JSONArray rows = page.getJSONArray("items");
+                    String next = null;
+                    if (page.getBoolean("hasNext")) {
+                        next = page.getString("nextCursor");
+                        if (next.isEmpty() || !cursors.add(next)) throw new JSONException("Invalid pagination cursor");
+                    }
+                    return new ListPage<>(parser.parse(rows), next);
+                }, new ApiCallback<ListPage<T>>() {
+                    @Override public void onSuccess(ListPage<T> page) {
+                        items.addAll(page.items);
+                        if (page.nextCursor == null) cb.onSuccess(items);
+                        else load(page.nextCursor);
+                    }
+                    @Override public void onError(String message, int code) { cb.onError(message, code); }
+                });
+            }
+        }
+        new Loader().load(null);
+    }
+
+    private static final class ListPage<T> {
+        final List<T> items;
+        final String nextCursor;
+        ListPage(List<T> items, String nextCursor) { this.items = items; this.nextCursor = nextCursor; }
+    }
+
     /** Strict network calls for customer catalogue and checkout: allow MockTransport fallback when server unreachable. */
     public <T> void getRemote(String path, Map<String, String> query, Parser<T> parser, ApiCallback<T> cb) {
         requestInternal("GET", path, query, null, parser, cb, true);
@@ -118,6 +166,12 @@ public final class ApiClient {
     public <T> void upload(String path, Map<String, String> fields, List<FilePart> files,
                            Parser<T> parser, ApiCallback<T> cb) {
         request("POST", path, null, new MultipartBody(fields, files), parser, cb);
+    }
+
+    /** Backend product/category uploads require a JSON part named data and binary image parts. */
+    public <T> void uploadJsonStrict(String path, JSONObject data, List<FilePart> files,
+                                     Parser<T> parser, ApiCallback<T> cb) {
+        requestInternal("POST", path, null, MultipartBody.withJsonData(data.toString(), files), parser, cb, false);
     }
 
     // ---------- Tiện ích ----------

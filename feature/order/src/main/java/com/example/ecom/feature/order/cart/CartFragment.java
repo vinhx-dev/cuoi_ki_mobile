@@ -204,7 +204,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
         if (newQty <= 0) {
             onItemDeleted(item);
         } else {
-            requestCart("PUT", "/cart/items/" + item.key, ApiClient.json("quantity", newQty));
+            requestCart("POST", "/cart/items/" + item.key + "/update", ApiClient.json("quantity", newQty));
         }
     }
 
@@ -215,7 +215,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
                 .setTitle("Xóa sản phẩm")
                 .setMessage("Bạn có chắc chắn muốn xóa " + (item.product != null ? item.product.name : "sản phẩm này") + " khỏi giỏ hàng?")
                 .setPositiveButton("Xóa", (dialog, which) -> {
-                    requestCart("DELETE", "/cart/items/" + item.key, null);
+                    requestCart("POST", "/cart/items/" + item.key + "/delete", null);
                 })
                 .setNegativeButton("Hủy", null)
                 .show();
@@ -237,7 +237,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
                 .setPositiveButton(btnText, (dialog, which) -> {
                     if (busy) return;
                     if (allChecked) {
-                        requestCart("DELETE", "/cart", null);
+                        requestCart("POST", "/cart/clear", null);
                     } else {
                         List<String> selected = new ArrayList<>();
                         for (LocalCart.CartItem item : adapter.getItems()) {
@@ -257,7 +257,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
             return;
         }
         busy = true;
-        api.requestStrict("DELETE", "/cart/items/" + ids.get(index), null, null, null,
+        api.requestStrict("POST", "/cart/items/" + ids.get(index) + "/delete", null, null, null,
                 new ApiCallback<Void>() {
                     @Override public void onSuccess(Void ignored) {
                         removeSelected(ids, index + 1, view);

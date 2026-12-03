@@ -1,150 +1,87 @@
-# Gọi API theo cấu trúc của Minh
+﻿# Kết nối Android với backend
 
-Bản tích hợp sử dụng nguyên phần API, xác thực và giao diện khách của `origin/Minh`
-(commit `c1115ae`). Phần quản trị nằm trong `feature/admin` và không sửa các trang khách.
+Contract hiện tại theo `vinhx-dev/cuoi_ki_mobile_be`, nhánh `main`, commit
+`f8cbcad` (03/12/2026). Backend dùng JDK 25, PostgreSQL và tiền tố `/api`.
 
-## Base URL
+## Địa chỉ server
 
-Giá trị mặc định được định nghĩa duy nhất trong `core/api/build.gradle.kts`:
-
-```kotlin
-val baseUrl: String = localProperties.getProperty("api.baseUrl")
-    ?: "http://10.0.2.2:8080/api/"
-```
-
-Đổi địa chỉ cho máy đang dùng bằng `local.properties` ở gốc dự án, sau đó build lại:
+Đặt trong `local.properties` rồi build lại app:
 
 ```properties
 api.baseUrl=http://10.0.2.2:8080/api/
 ```
 
-- Android Emulator: `10.0.2.2` trỏ về máy tính chạy backend.
-- Điện thoại USB: dùng `api.baseUrl=http://localhost:8080/api/` và
-  `adb reverse tcp:8080 tcp:8080`.
-- Backend triển khai ngoài: đặt URL HTTPS thật, bao gồm tiền tố API theo backend.
-- `local.properties` là cấu hình riêng của máy và không được commit.
+`10.0.2.2` là máy tính chạy backend khi dùng emulator. Với điện thoại USB,
+dùng `http://localhost:8080/api/` và chạy `adb reverse tcp:8080 tcp:8080`.
+Giá trị được đọc bởi `core/api/build.gradle.kts` và sinh vào `BuildConfig.BASE_URL`.
 
-Luồng đọc cấu hình: `local.properties` → `core/api/build.gradle.kts` →
-`core.api.BuildConfig.BASE_URL` → `core.api.ApiConfig.BASE_URL`.
-Không sửa file `BuildConfig` được sinh tự động. Không còn base URL trong `core:data`.
+## Các lời gọi đang dùng
 
-## Nơi viết lời gọi API
+Màn hình gọi ViewModel, ViewModel gọi API hoặc repository. `ApiClient` và
+Retrofit xác thực dùng chung OkHttp client, token và cơ chế refresh.
+Các API nghiệp vụ gọi server thật qua `requestStrict`, `getAllPages` hoặc
+`uploadJsonStrict`. Trang chủ có bộ sản phẩm mẫu được gắn nhãn khi lỗi kết nối.
 
-```text
-Fragment → ViewModel → feature/<tên>/data/<Tên>Api
-                         ↓
-                     core:api
-                         ↓
-                     HTTP server
-```
+| Chức năng | Endpoint |
+|---|---|
+| Xác thực | `POST /auth/register`, `/auth/verify-otp`, `/auth/resend-otp`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
+| Danh mục | `GET /categories` |
+| Danh sách, tìm kiếm | `GET /products/search?keyword=...&categoryIds=1,2` |
+| Chi tiết sản phẩm | `GET /products/details/{id}` |
+| Giỏ hàng | `GET /cart`; `POST /cart/items`, `/cart/items/{id}/update`, `/cart/items/{id}/delete`, `/cart/clear` |
+| Mua ngay, thanh toán giỏ | `POST /orders`, `/orders/checkout` |
+| Đơn của tôi | `GET /orders`, `/orders/{id}`; `POST /orders/{id}/cancel` |
+| Thống kê cá nhân | `GET /users/me/stats` |
+| Quản trị sản phẩm | `POST /products`, `/products/{id}/update`, `/products/{id}/delete` |
+| Quản trị đơn | `GET /admin/orders`, `/admin/orders/{id}`; `POST /admin/orders/{id}/status` |
+| Quản trị người dùng | `GET /admin/users`, `/admin/users/{id}`; `POST /admin/users/{id}/status` |
+| Thống kê quản trị | `GET /admin/stats/dashboard`, `/admin/stats/top-products`, `/admin/stats/categories` |
 
-- `core/api/.../ApiClient.java`: hàm GET/POST/PUT/DELETE và upload multipart dùng chung.
-- `core/api/.../HttpTransport.java`: gửi HTTP qua OkHttp, dùng client xác thực chung.
-- `feature/home/.../data/ProductApi.java`: ví dụ API theo feature, gọi `/products`.
-- `feature/order/.../data/OrderApi.java`: API giỏ hàng/đơn hàng.
-- `core/api/.../auth/AuthService.java`: endpoint Retrofit cho đăng ký, đăng nhập,
-  OTP, refresh token, đăng xuất và `auth/me`.
-- `core/api/.../auth/AuthNetwork.java`: cấu hình Retrofit, interceptor và refresh token.
-- `core/data/`: lưu token và phiên đăng nhập; không giữ API/model nghiệp vụ admin.
+Các endpoint cần đăng nhập nhận `Authorization: Bearer <accessToken>`.
+Admin cần `ROLE_ADMIN`; khách dùng `ROLE_USER`. Response có dạng
+`{ "success": true, "message": "OK", "data": ... }`.
+Refresh gửi cả access token và refresh token; chỉ một request thực hiện refresh
+khi nhiều request cùng nhận 401. Token mới được lưu theo cặp.
 
-Endpoint Retrofit xác thực dùng đường dẫn tương đối `auth/login`; API JSON chung dùng
-đường dẫn bắt đầu bằng `/`, ví dụ `/products`. Không thêm lại `/api` nếu base URL đã có.
+## Phân trang
 
-## Gói tin gửi và nhận
+Danh sách sản phẩm, đơn và người dùng trả object trong `data`, gồm `items`,
+`hasNext` và thông tin phân trang. `ApiClient.getAllPages` dùng cursor,
+mặc định 100 mục/trang, giữ bộ lọc khi lấy trang tiếp và dừng khi `hasNext=false`.
+Các màn hiện tại nhận danh sách tổng hợp nên vẫn tìm/lọc được toàn bộ kết quả.
+Cursor thiếu hoặc lặp lại được báo là dữ liệu không hợp lệ.
 
-Ví dụ đăng nhập theo API của Minh (email, không dùng tài khoản điện thoại của bản cũ):
+Danh mục, giỏ hàng và thống kê vẫn đọc cấu trúc riêng, không dùng phân trang.
+Search chỉ trả thông tin tóm tắt; trang quản trị lấy thêm chi tiết để có tồn kho,
+danh mục và size, tối đa bốn request chi tiết đồng thời.
 
-```http
-POST /api/auth/login
-Content-Type: application/json
+## Ảnh sản phẩm
 
-{"email":"customer@example.com","password":"<mật khẩu>"}
-```
+Form chuẩn hóa ảnh đã chọn để xem trước. Khi lưu ảnh mới, `AdminApi.saveProduct`
+chuyển dữ liệu ảnh thành file nhị phân rồi gọi `uploadJsonStrict`:
 
-Response có khung chung `{ success, message, data }`. Ví dụ minh họa:
+- Part `data`: JSON, có `Content-Type: application/json; charset=UTF-8`.
+- Part `image`: file PNG/JPEG với MIME tương ứng.
 
-```json
-{
-  "success": true,
-  "message": "Đăng nhập thành công",
-  "data": {
-    "accessToken": "<access token>",
-    "refreshToken": "<refresh token>",
-    "tokenType": "Bearer",
-    "accessTokenExpiresIn": 900,
-    "refreshTokenExpiresIn": 604800,
-    "user": {
-      "id": 1,
-      "email": "customer@example.com",
-      "fullName": "Khách hàng",
-      "phone": "0900000000",
-      "role": "ROLE_CUSTOMER",
-      "status": "ACTIVE",
-      "createdAt": "2026-11-18T10:00:00Z"
-    }
-  }
-}
-```
+Backend upload lên Cloudinary và trả URL ảnh. Form hiện chuẩn hóa ảnh xuống
+tối đa 1600 pixel và 2 MiB; backend cho phép file tối đa 10 MB.
+Ảnh không đổi thì bỏ trường `image`, xóa ảnh thì gửi `image=""` bằng JSON.
+Ảnh cũ và URL mới đều được hiển thị bởi `InlineImageLoader`.
 
-Giá trị role, status và thời hạn trong ví dụ phải theo contract của backend thực tế.
-`core/api/.../auth/ApiResponse.java` định nghĩa khung response;
-`AuthResponse.java` định nghĩa dữ liệu token; `core/data/.../User.java` định nghĩa user.
-Request xác thực đang được tạo từ `Map<String, String>` trong `auth/AuthRepository.java`.
-Với API từng feature, model và hàm `fromJson()` nằm trong thư mục `data/` của feature.
+Backend cần ba biến `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+`CLOUDINARY_API_SECRET` trong `.env`, rồi khởi động lại để nạp cấu hình.
+Commit backend hiện tại không cung cấp `/try-on`; các lối vào thử đồ đã ẩn.
 
-Request cần đăng nhập được client chung tự gắn `Authorization: Bearer <access token>`.
-Không tự lưu/gắn một bộ token khác trong feature. Khi access token hết hạn, bộ xử lý
-xác thực dùng refresh token; khi phiên không còn hợp lệ, ứng dụng quay về đăng nhập.
-Auth luôn gọi server thật. API JSON khác hiện có fallback `MockTransport` khi lỗi
-kết nối, theo nguyên implementation của Minh; dữ liệu hiển thị chưa chứng minh server
-đã được gọi thành công.
-
-## Phần quản trị
-
-```text
-feature/admin/
-├── src/main/java/com/example/ecom/feature/admin/
-│   ├── AdminViewModel.java
-│   ├── data/       AdminLocalStore, AdminProduct, AdminOrder, AdminCustomer, AdminOrderLine
-│   ├── fragments/  các màn quản trị chỉ gọi ViewModel
-│   ├── navigation/ AdminRouter
-│   └── activities/ AdminActivity và AdminShellController
-└── src/main/res/   layout, menu, ID và navigation của admin
-```
-
-Admin vẫn là bản mẫu dùng dữ liệu cục bộ trong `AdminLocalStore` (giữ nguyên khóa
-SharedPreferences `shop_admin_demo_v1`, không mất dữ liệu đã lưu). Chưa có contract
-backend quản trị trong repository nên chưa tự đặt các endpoint `/admin/...`.
-Khi có contract: thêm `data/AdminApi.java` dùng `core.api.ApiClient` và
-`core.api.ApiCallback`, đặt request/response model trong `data/`, rồi chuyển
-`AdminViewModel` sang gọi API qua `fetch()`/`UiState` như các ViewModel của Minh.
-Không thêm HTTP client, base URL hoặc kho token riêng cho admin.
-
-## Chạy thử
+## Build và kiểm tra
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :core:api:testDebugUnitTest :app:assembleDebug --offline --console=plain
+.\gradlew.bat :app:assembleDebugAndroidTest '-PsmokeTestRunner=com.example.ecom.MinhFeaturesIntegrationTest' --offline --console=plain
 ```
 
-- Biểu tượng ứng dụng chính: luồng khách của Minh, cần backend để đăng nhập email/OTP.
-- Bản debug có thêm biểu tượng **Ecom Admin (mẫu)** để mở dữ liệu quản trị cục bộ.
-- Có thể mở bản mẫu sau khi cài APK bằng:
-
-```powershell
-adb shell am start -n com.example.ecom/com.example.ecom.feature.admin.AdminPreview
-```
-
-Lối vào mẫu chỉ nằm trong source set `debug`, không được khai báo trong bản release.
-`MainActivity`, màn đăng nhập, `AppRouter`, `AppPages` và layout khách của Minh được
-giữ nguyên; admin sử dụng host và điều hướng riêng.
-
-## Kiểm thử
-
-- Token/refresh: `:core:api:testDebugUnitTest`.
-- Smoke test khách mặc định: build `:app:assembleDebugAndroidTest`, cài APK test,
-  chạy `adb shell am instrument -w com.example.ecom.test/com.example.ecom.CustomerUiSmokeTest`.
-- Smoke test admin: build APK test với tham số PowerShell
-  `'-PsmokeTestRunner=com.example.ecom.AdminIntegrationSmokeTest'`, cài lại APK test,
-  chạy `adb shell am instrument -w com.example.ecom.test/com.example.ecom.AdminIntegrationSmokeTest`.
-- Smoke test admin kiểm tra điều hướng các tab/chi tiết/form, xác thực form trống,
-  header/footer và bảo toàn token khách; không sửa sản phẩm hay trạng thái đơn đã lưu.
+Unit test kiểm tra refresh token đồng thời, giữ header multipart, byte ảnh và
+không gửi lặp thao tác đặt hàng khi lỗi kết nối. Runner tích hợp khách kiểm tra
+phân trang nhiều trang, bộ lọc, giỏ hàng, mua ngay/checkout, hủy đơn và thống kê.
+`AdminIntegrationSmokeTest` kiểm tra danh sách, CRUD, phân quyền và giao diện admin.
+Kiểm tra live tạo dữ liệu riêng rồi dọn sau khi chạy. Ảnh URL của fixture HTTP
+cục bộ xác minh tải/hiển thị ảnh; kiểm tra này không xác nhận upload Cloudinary.

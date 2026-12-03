@@ -64,7 +64,8 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private Bundle testArguments;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); testArguments=args; start(); }
 
     @Override public void callActivityOnResume(Activity target) {
         super.callActivityOnResume(target);
@@ -98,7 +99,15 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
     private JSONObject object(String method, String path, JSONObject body) throws Exception {
         return (JSONObject) raw(method, path, body);
     }
-    private JSONArray array(String path) throws Exception { return (JSONArray) raw("GET", path, null); }
+    private JSONArray array(String path) throws Exception {
+        List<JSONObject> values = request(cb -> api.getAllPages(path, null, data -> {
+            JSONArray rows = (JSONArray) data;
+            List<JSONObject> result = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) result.add(rows.getJSONObject(i));
+            return result;
+        }, cb));
+        return new JSONArray(values);
+    }
     private JSONObject cart() throws Exception { return object("GET", "/cart", null); }
     private void ui(Checked action) {
         AtomicReference<Throwable> error = new AtomicReference<>();
@@ -219,7 +228,7 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
             if (row.getLong("productId") == productId || row.getLong("productId") == noSizeId)
-                raw("DELETE", "/cart/items/" + row.getLong("id"), null);
+                raw("POST", "/cart/items/" + row.getLong("id") + "/delete", null);
         }
     }
     private List<Long> ownOrders() throws Exception {
@@ -234,7 +243,7 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
     private void cancelOwnOrders() throws Exception {
         for (long id : ownOrders()) {
             JSONObject order = object("GET", "/orders/" + id, null);
-            if ("PENDING".equals(order.getString("status"))) raw("PATCH", "/orders/" + id + "/cancel", null);
+            if ("PENDING".equals(order.getString("status"))) raw("POST", "/orders/" + id + "/cancel", null);
             if (!orders.contains(id)) orders.add(id);
         }
     }
@@ -247,35 +256,55 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
         android.accessibilityservice.AccessibilityServiceInfo serviceInfo = getUiAutomation().getServiceInfo();
         serviceInfo.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         getUiAutomation().setServiceInfo(serviceInfo);
-        marker = "QA Minh " + System.currentTimeMillis();
+        marker = testArguments != null && testArguments.getString("fixturePrefix") != null
+                ? testArguments.getString("fixturePrefix") : "QA Minh " + System.currentTimeMillis();
         categoryName = marker + " Category";
         productName = marker + " Áo Cotton";
         try {
+            if (testArguments != null && testArguments.getString("email") != null) {
+                this.<com.example.ecom.core.api.auth.AuthResponse>request(cb -> new AuthRepository(getTargetContext())
+                        .login(testArguments.getString("email"), testArguments.getString("password"), cb));
+            }
             User me = this.<User>request(cb -> new AuthRepository(getTargetContext()).me(cb));
             check(me.isAdmin(), "Saved admin session required to create disposable fixtures");
             results.add("PASS | Real server authentication (saved ROLE_ADMIN session)");
             originalCartCount = cart().getJSONArray("items").length();
-            Bitmap image = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888);
-            image.eraseColor(0xFF1199CC);
-            ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-            image.compress(Bitmap.CompressFormat.PNG, 100, encoded); image.recycle();
-            String inlineImage = "data:image/png;base64," + android.util.Base64.encodeToString(encoded.toByteArray(), android.util.Base64.NO_WRAP);
-            categoryId = object("POST", "/categories", ApiClient.json("name", categoryName, "image", inlineImage)).getLong("id");
+            String fixtureImage = testArguments.getString("fixtureImageUrl", "http://10.0.2.2:9091/fixture.png");
+            categoryId = object("POST", "/categories", ApiClient.json("name", categoryName, "image", fixtureImage)).getLong("id");
             productId = object("POST", "/products", ApiClient.json("name", productName, "price", 150000,
                     "quantity", 8, "size", new JSONArray().put("M").put("L"), "categoryId", categoryId,
-                    "description", "Disposable integration fixture", "image", inlineImage)).getLong("id");
+                    "description", "Disposable integration fixture", "image", fixtureImage)).getLong("id");
             noSizeId = object("POST", "/products", ApiClient.json("name", marker + " Túi", "price", 210000,
-                    "quantity", 8, "size", new JSONArray(), "categoryId", categoryId, "image", inlineImage)).getLong("id");
+                    "quantity", 8, "size", new JSONArray(), "categoryId", categoryId, "image", fixtureImage)).getLong("id");
+            scenario("Cursor pagination loads subsequent pages and keeps keyword/category filters", () -> {
+                java.util.Map<String,String> filters = new java.util.HashMap<>();
+                filters.put("keyword", marker); filters.put("categoryIds", String.valueOf(categoryId));
+                filters.put("paginationType", "cursor");
+                filters.put("size", "1");
+                JSONObject first = this.<JSONObject>request(cb -> api.requestStrict("GET", "/products/search", filters,
+                        null, data -> (JSONObject) data, cb));
+                check(first.getJSONArray("items").length() == 1 && first.getBoolean("hasNext")
+                        && !first.getString("nextCursor").isEmpty(), "First page metadata missing");
+                List<Long> ids = this.<List<Long>>request(cb -> api.getAllPages("/products/search", filters, data -> {
+                    JSONArray rows = (JSONArray) data; List<Long> values = new ArrayList<>();
+                    for (int i = 0; i < rows.length(); i++) values.add(rows.getJSONObject(i).getLong("id"));
+                    return values;
+                }, cb));
+                check(ids.size() == 2 && ids.contains(productId) && ids.contains(noSizeId), "Missing or duplicated cursor results");
+                filters.put("categoryIds", "0");
+                List<Long> empty = this.<List<Long>>request(cb -> api.getAllPages("/products/search", filters, data -> {
+                    check(((JSONArray) data).length() == 0, "Category filter ignored"); return new ArrayList<Long>();
+                }, cb));
+                check(empty.isEmpty(), "Empty page mapping");
+            });
             startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             loadedHome();
 
             scenario("Home recommendations contain available server products", () -> {
                 JSONArray search = array("/products/search");
-                JSONArray home = array("/products/home");
                 screenshot("01-home");
-                check(search.length() > 0, "Home uses /products/search without filters: " + search.length()
-                        + " products; /products/home returns " + home.length());
+                check(search.length() > 0, "Home must display products from /products/search");
             });
             scenario("Category filter and keyword search use live API", () -> {
                 navigate("products?category=" + android.net.Uri.encode(categoryName)); loadedHome();
@@ -289,7 +318,7 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
             });
             scenario("Pull-down refresh reloads changed server data", () -> {
                 navigate("products?category=" + android.net.Uri.encode(categoryName)); loadedHome();
-                raw("PUT", "/products/" + productId, ApiClient.json("name", productName, "price", 151000, "quantity", 8));
+                raw("POST", "/products/" + productId + "/update", ApiClient.json("name", productName, "price", 151000, "quantity", 8));
                 ui(() -> {
                     ViewGroup swipe = root().findViewById(com.example.ecom.feature.home.R.id.swipeRefreshLayout);
                     long time = SystemClock.uptimeMillis();
@@ -300,14 +329,14 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
                 });
                 await(() -> text(root(), Formatter.money(151000)) != null, "Refresh did not display updated price");
                 screenshot("03-refresh");
-                raw("PUT", "/products/" + productId, ApiClient.json("name", productName, "price", 150000, "quantity", 8));
+                raw("POST", "/products/" + productId + "/update", ApiClient.json("name", productName, "price", 150000, "quantity", 8));
             });
             scenario("Local sample search supports unaccented and joined Vietnamese words", () -> {
                 check(ShopCatalog.matchesSearch("Áo Khoác Cotton", "ao khoac"), "Unaccented query");
                 check(ShopCatalog.matchesSearch("Áo Khoác Cotton", "aokhoac"), "Joined query");
                 check(!ShopCatalog.matchesSearch("Áo Khoác Cotton", "giay"), "Unrelated query");
             });
-            raw("PUT", "/products/" + productId, ApiClient.json("name", productName, "price", 150000, "quantity", 8));
+            raw("POST", "/products/" + productId + "/update", ApiClient.json("name", productName, "price", 150000, "quantity", 8));
             scenario("Detail, real image, dynamic size validation and add-to-cart UI", () -> {
                 navigate("product/" + productId);
                 await(() -> text(root(), productName) != null, "Detail product missing");
@@ -393,7 +422,7 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
                 ui(() -> root().findViewById(com.example.ecom.feature.order.R.id.btnCancel).performClick());
                 await(() -> root().findViewById(com.example.ecom.feature.order.R.id.btnCancel).getVisibility() == View.GONE, "Cancel did not refresh UI");
                 check("CANCELLED".equals(object("GET", "/orders/" + id, null).getString("status")), "Cancel not persisted");
-                check(object("GET", "/products/" + productId, null).getInt("quantity") == 8, "Stock not restored");
+                check(object("GET", "/products/details/" + productId, null).getInt("quantity") == 8, "Stock not restored");
             });
             scenario("Buy-now creates order through product option sheet", () -> {
                 cancelOwnOrders(); removeOwnCart(); int before = ownOrders().size(); navigate("product/" + productId);
@@ -414,8 +443,16 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
                         && Formatter.money(stats.optLong("totalSpent")).equals(((TextView) root().findViewById(com.example.ecom.feature.profile.R.id.textTotalPaidAmount)).getText().toString()),
                         "Profile statistics differ from backend"); screenshot("08-profile");
             });
-            scenario("New product-view tracking endpoint accepts VIEW", () -> {
-                raw("POST", "/products/" + productId + "/view", ApiClient.json("productId", productId, "actionType", "VIEW"));
+            scenario("Admin order status uses the new POST contract", () -> {
+                List<Long> current = ownOrders();
+                check(!current.isEmpty(), "Buy-now order is required for status transition");
+                long id = current.get(0);
+                com.example.ecom.feature.admin.data.AdminApi admin = new com.example.ecom.feature.admin.data.AdminApi(getTargetContext());
+                com.example.ecom.feature.admin.data.AdminOrder shipping = this.<com.example.ecom.feature.admin.data.AdminOrder>request(
+                        cb -> admin.orderStatus(id, "SHIPPING", cb));
+                check("SHIPPING".equals(shipping.status), "Admin shipping transition failed");
+                this.<com.example.ecom.feature.admin.data.AdminOrder>request(cb -> admin.orderStatus(id, "CANCELLED", cb));
+                check(object("GET", "/products/details/" + productId, null).getInt("quantity") == 8, "Admin cancel did not restore inventory");
             });
             scenario("Delete all cart items and disable empty checkout", () -> {
                 check(originalCartCount == 0, "Skipped destructive whole-cart test: pre-existing cart is not empty");
@@ -431,9 +468,9 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
         } finally {
             scenario("Cleanup test fixtures and restore original cart count", () -> {
                 cancelOwnOrders(); removeOwnCart();
-                if (productId != 0) raw("DELETE", "/products/" + productId, null);
-                if (noSizeId != 0) raw("DELETE", "/products/" + noSizeId, null);
-                if (categoryId != 0) raw("DELETE", "/categories/" + categoryId, null);
+                if (productId != 0) raw("POST", "/products/" + productId + "/delete", null);
+                if (noSizeId != 0) raw("POST", "/products/" + noSizeId + "/delete", null);
+                if (categoryId != 0) raw("POST", "/categories/" + categoryId + "/delete", null);
                 check(cart().getJSONArray("items").length() == originalCartCount, "Original cart count changed");
             });
             try {

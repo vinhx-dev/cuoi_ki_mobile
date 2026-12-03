@@ -73,9 +73,9 @@ public final class CatalogRepository {
     public void list(String query, Long categoryId, ApiCallback<List<ShopProduct>> cb) {
         Map<String, String> params = new HashMap<>();
         if (query != null && !query.trim().isEmpty()) params.put("keyword", query.trim());
-        if (categoryId != null) params.put("categoryId", categoryId.toString());
+        if (categoryId != null) params.put("categoryIds", categoryId.toString());
         String path = "/products/search";
-        api.requestStrict("GET", path, params, null, data -> {
+        api.getAllPages(path, params, data -> {
             JSONArray a = (JSONArray) data;
             List<ShopProduct> r = new ArrayList<>();
             for (int i = 0; i < a.length(); i++) r.add(parse(a.getJSONObject(i)));
@@ -90,6 +90,6 @@ public final class CatalogRepository {
             else cb.onError("Không tìm thấy sản phẩm", 404);
             return;
         }
-        api.requestStrict("GET", "/products/" + id, null, null, data -> parse((JSONObject) data), cb);
+        api.requestStrict("GET", "/products/details/" + id, null, null, data -> parse((JSONObject) data), cb);
     }
 }

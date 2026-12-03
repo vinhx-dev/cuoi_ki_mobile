@@ -38,7 +38,6 @@ public final class AdminProduct {
                 .put("categoryId", categoryId).put("soldCount", soldCount)
                 .put("forAI", forAI == null ? JSONObject.NULL : forAI);
         if (includeImage) body.put("image", image);
-        if (includeTryOnImage) body.put("tryOnImage", tryOnImage);
         return body;
     }
 }
