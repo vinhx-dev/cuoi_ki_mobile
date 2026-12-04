@@ -137,6 +137,22 @@ Quy tắc chung: **chỉ truyền ID, trang mới tự tải dữ liệu của n
 
 Sửa `local.properties` xong thì Sync lại Gradle. File này không được commit, mỗi máy tự cấu hình.
 
+### Thử đồ bằng ảnh
+
+Chạy dịch vụ FastAPI trong `../cuoi_ki_mobile_Ai_sua_anh` bằng `./run.ps1` (cổng `8081`)
+và kiểm tra `http://127.0.0.1:8081/ready` trả trạng thái `ready`. URL và khóa Colab được cấu hình
+trong `.env` của dịch vụ Python.
+
+App mặc định gọi `http://10.0.2.2:8081/api/try-on`, gửi hai file multipart `person` (JPEG)
+và `garment` (PNG từ ảnh sản phẩm), rồi hiển thị ảnh PNG trả về. Vào chi tiết sản phẩm
+→ **Thử đồ bằng ảnh** → chọn ảnh của bạn → **Tạo ảnh thử đồ**.
+Nên dùng ảnh sản phẩm chỉ có trang phục; ảnh có người mẫu có thể khiến kết quả lẫn cả người mẫu.
+
+Đổi địa chỉ dịch vụ qua `tryOn.baseUrl=http://<host>:8081/api/` trong `local.properties`,
+rồi build lại. Máy thật cắm USB cần `adb reverse tcp:8081 tcp:8081` và dùng
+`tryOn.baseUrl=http://localhost:8081/api/`. Đăng nhập và mua hàng vẫn dùng API cổng `8080`.
+Khóa Colab chỉ đặt trong dịch vụ Python; app không gửi token đăng nhập mua hàng sang cổng `8081`.
+
 Tài khoản demo (dữ liệu mẫu của backend): `0123456789` / `123456`.
 
 ## 5. API contract

@@ -51,6 +51,7 @@ public class AdminProductFormFragment extends AdminFragment {
             selectedImageUri=uri; imageRemoved=false; encodeImage();
         });
     private List<AdminCategory> categories = new ArrayList<>();
+    private long[] categoryOptionIds = new long[0];
     private static final int[] INPUTS = {R.id.inputNameLayout,R.id.inputPriceLayout,R.id.inputStockLayout,
         R.id.inputDescriptionLayout,R.id.inputSizesLayout,R.id.inputSoldCountLayout,R.id.inputForAiLayout};
 
@@ -74,7 +75,11 @@ public class AdminProductFormFragment extends AdminFragment {
             advanced.setVisibility(advanced.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);
         });
         AutoCompleteTextView category=view.findViewById(R.id.inputCategory);
-        category.setOnItemClickListener((a,b,index,row) -> { categoryId=index==0?0:categories.get(index-1).id; });
+        category.setOnItemClickListener((a,b,index,row) -> {
+            categoryId=index>=0 && index<categoryOptionIds.length?categoryOptionIds[index]:0;
+            ((TextInputLayout)view.findViewById(R.id.inputCategoryLayout)).setError(
+                categoryId>0?null:getString(R.string.admin_error_category_unavailable));
+        });
         for(int inputId:INPUTS) {
             TextInputLayout input=view.findViewById(inputId);
             AdminUi.watch(input.getEditText(),() -> input.setError(null));
@@ -140,12 +145,22 @@ public class AdminProductFormFragment extends AdminFragment {
         });
     }
     private void dropdown() {
-        List<String> labels=new ArrayList<>(); labels.add(getString(R.string.admin_no_category));
-        int selected=0;
-        for(AdminCategory c:categories) { labels.add(c.name); if(c.id==categoryId) selected=labels.size()-1; }
+        String[] labels=getResources().getStringArray(R.array.admin_product_categories);
+        categoryOptionIds=new long[labels.length];
+        int selected=-1;
+        for(int index=0;index<labels.length;index++) {
+            for(AdminCategory category:categories) {
+                if(category.id>0 && category.name!=null && labels[index].equalsIgnoreCase(category.name.trim())) {
+                    categoryOptionIds[index]=category.id;
+                    if(category.id==categoryId) selected=index;
+                    break;
+                }
+            }
+        }
+        if(selected<0) categoryId=0;
         AutoCompleteTextView input=root.findViewById(R.id.inputCategory);
-        AdminUi.dropdown(input,labels);
-        input.setText(selected==0 && categoryId!=0?source.category:labels.get(selected),false);
+        AdminUi.dropdown(input,Arrays.asList(labels));
+        input.setText(selected<0?"":labels[selected],false);
     }
     private EditText edit(int id) { return ((TextInputLayout)root.findViewById(id)).getEditText(); }
     private String value(int id) { return edit(id).getText().toString().trim(); }
@@ -203,8 +218,10 @@ public class AdminProductFormFragment extends AdminFragment {
     private void save() {
         if(!initialized || encoding || encodingTryOn || imageError!=null || tryOnError!=null || adminViewModel.busy("product:"+id)) return;
         for(int box:INPUTS) ((TextInputLayout)root.findViewById(box)).setError(null);
+        ((TextInputLayout)root.findViewById(R.id.inputCategoryLayout)).setError(null);
         String name=value(R.id.inputNameLayout);
         if(name.isEmpty()||name.length()>255) { error(R.id.inputNameLayout,R.string.admin_error_required); return; }
+        if(categoryId<=0) { error(R.id.inputCategoryLayout,R.string.admin_error_category); return; }
         AdminProduct p=new AdminProduct(); p.id=id; p.name=name; p.categoryId=categoryId;
         p.description=value(R.id.inputDescriptionLayout); p.image=imageData;
         p.includeImage=id==0 || !Objects.equals(imageData,source.image);

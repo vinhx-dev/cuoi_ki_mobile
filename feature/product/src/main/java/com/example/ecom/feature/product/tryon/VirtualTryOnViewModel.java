@@ -46,7 +46,7 @@ public final class VirtualTryOnViewModel extends AndroidViewModel {
     }
 
     public void loadGarment() {
-        if (loadingGarment) return;
+        if (loadingGarment || generating) return;
         int request = ++garmentRequest;
         loadingGarment = true;
         garmentError = "";
@@ -83,7 +83,10 @@ public final class VirtualTryOnViewModel extends AndroidViewModel {
         });
     }
 
-    public boolean canGenerate() { return productId > 0 && person != null && personError.isEmpty() && !loadingPerson && !generating; }
+    public boolean canGenerate() {
+        return productId > 0 && person != null && garment != null && personError.isEmpty()
+                && garmentError.isEmpty() && !loadingPerson && !loadingGarment && !generating;
+    }
     public boolean generating() { return generating; }
     public Bitmap result() { return result; }
     public Bitmap garment() { return garment; }
@@ -102,7 +105,7 @@ public final class VirtualTryOnViewModel extends AndroidViewModel {
         result = null;
         savedState.set("resultError", null);
         changed();
-        api.generate(productId, person, new ApiCallback<Bitmap>() {
+        api.generate(productId, person, garment, new ApiCallback<Bitmap>() {
             @Override public void onSuccess(Bitmap bitmap) {
                 if (cleared) return;
                 generating = false;

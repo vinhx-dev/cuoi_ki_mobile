@@ -46,7 +46,7 @@ public final class TryOnNetworkContractTest extends Instrumentation {
     private String error(TryOnApi api, Bitmap person, int expectedCode) throws Exception {
         CountDownLatch ready = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>();
-        api.generate(7, person, new ApiCallback<Bitmap>() {
+        api.generate(7, person, person, new ApiCallback<Bitmap>() {
             @Override public void onSuccess(Bitmap bitmap) { result.set("UNEXPECTED_SUCCESS"); ready.countDown(); }
             @Override public void onError(String message, int code) {
                 result.set(code == expectedCode ? message : "WRONG_CODE:" + code); ready.countDown();
@@ -67,11 +67,17 @@ public final class TryOnNetworkContractTest extends Instrumentation {
             AtomicReference<String> multipart = new AtomicReference<>();
             AtomicReference<Throwable> transportError = new AtomicReference<>();
             CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
-            OkHttpClient fixture = AuthNetwork.get(getTargetContext()).client.newBuilder().addInterceptor(chain -> {
+            OkHttpClient fixture = new OkHttpClient.Builder().addInterceptor(chain -> {
                 try {
                     check(Looper.myLooper() != Looper.getMainLooper(), "Upload ran on UI thread");
                     Request request = chain.request(); captured.set(request);
                     Buffer body = new Buffer(); request.body().writeTo(body); multipart.set(body.readUtf8());
+                    MultipartBody upload = (MultipartBody) request.body();
+                    check(upload.parts().size() == 2, "Relay requires exactly two photos");
+                    Buffer garment = new Buffer(); upload.part(1).body().writeTo(garment);
+                    byte[] garmentBytes = garment.readByteArray();
+                    Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(garmentBytes, 0, garmentBytes.length);
+                    check(decoded != null && decoded.hasAlpha(), "Garment PNG alpha lost"); decoded.recycle();
                     entered.countDown();
                     check(release.await(10, TimeUnit.SECONDS), "Test response gate timed out");
                     return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -83,7 +89,7 @@ public final class TryOnNetworkContractTest extends Instrumentation {
             CountDownLatch loaded = new CountDownLatch(1), completed = new CountDownLatch(1);
             runOnMainSync(() -> {
                 VirtualTryOnViewModel model = new VirtualTryOnViewModel((Application)getTargetContext().getApplicationContext(), new SavedStateHandle(), api);
-                holder.set(model); model.initialize(7, "");
+                holder.set(model); model.initialize(7, "data:image/png;base64," + android.util.Base64.encodeToString(png, android.util.Base64.NO_WRAP));
                 model.changes.observeForever(ignored -> {
                     if (model.canGenerate()) loaded.countDown();
                     if (model.result() != null || model.resultError() != null) completed.countDown();
@@ -95,22 +101,28 @@ public final class TryOnNetworkContractTest extends Instrumentation {
             release.countDown(); await(completed);
             check(transportError.get() == null, "Transport fixture failed: " + transportError.get());
             check("/api/try-on".equals(captured.get().url().encodedPath()), "Duplicate /api in URL");
-            check("Bearer contract-jwt".equals(captured.get().header("Authorization")), "Missing existing JWT");
+            check(captured.get().header("Authorization") == null, "Shopping JWT sent to relay");
             check("image/png, application/json".equals(captured.get().header("Accept")), "PNG Accept overwritten");
             check(captured.get().header("X-API-Key") == null, "Colab key sent by Android");
             check(multipart.get().contains("name=\"person\"; filename=\"person.jpg\""), "Wrong person part");
-            check(multipart.get().contains("name=\"productId\"\r\n") && multipart.get().contains("\r\n\r\n7\r\n"), "Wrong productId part");
-            check(!multipart.get().contains("name=\"garment\""), "Android uploaded garment");
+            check(!multipart.get().contains("name=\"productId\""), "Relay does not accept productId");
+            check(multipart.get().contains("name=\"garment\"; filename=\"garment.png\""), "Missing garment photo");
             runOnMainSync(() -> check(holder.get().result() != null && holder.get().result().getWidth() == 24
                     && holder.get().canGenerate() && !holder.get().generating(), "Binary PNG was not decoded / UI not unlocked"));
-            passed.add("PASS: actual Android multipart, JWT, PNG decoding, background work and busy/retry state (transport fixture)");
+            passed.add("PASS: two-photo multipart, garment PNG alpha, no shopping JWT or Colab key, PNG decoding, background work and busy state");
 
-            OkHttpClient failed = AuthNetwork.get(getTargetContext()).client.newBuilder().addInterceptor(chain ->
+            OkHttpClient failed = new OkHttpClient.Builder().addInterceptor(chain ->
                     new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(502).message("Bad Gateway")
-                            .body(ResponseBody.create(MediaType.parse("application/json"), "{\"message\":\"Khóa truy cập Colab không hợp lệ\"}")).build()).build();
+                            .body(ResponseBody.create(MediaType.parse("application/json"), "{\"detail\":\"Khóa truy cập Colab không hợp lệ\"}")).build()).build();
             check(error(new TryOnApi(getTargetContext(), failed, "http://127.0.0.1/api/"), input, 502).contains("Colab"), "Backend error lost");
             check(tokens.isLoggedIn(), "Colab error cleared Android JWT");
-            OkHttpClient invalid = AuthNetwork.get(getTargetContext()).client.newBuilder().addInterceptor(chain ->
+            OkHttpClient unauthorized = new OkHttpClient.Builder().addInterceptor(chain ->
+                    new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(401).message("Unauthorized")
+                            .body(ResponseBody.create(MediaType.parse("application/json"), "{\"detail\":\"X-Service-Key không đúng.\"}")).build()).build();
+            check(error(new TryOnApi(getTargetContext(), unauthorized, "http://127.0.0.1/api/"), input, 401)
+                    .contains("X-Service-Key"), "Relay authentication error lost");
+            check("contract-jwt".equals(tokens.getAccessToken()), "Relay 401 cleared shopping session");
+            OkHttpClient invalid = new OkHttpClient.Builder().addInterceptor(chain ->
                     new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                             .body(ResponseBody.create(MediaType.parse("image/png"), "invalid-png")).build()).build();
             check(error(new TryOnApi(getTargetContext(), invalid, "http://127.0.0.1/api/"), input, -1)
@@ -118,7 +130,7 @@ public final class TryOnNetworkContractTest extends Instrumentation {
             tokens.clear();
             check(error(new TryOnApi(getTargetContext(), fixture, "http://127.0.0.1/api/"), input, 401)
                     .equals(getTargetContext().getString(R.string.try_on_login_required)), "Missing login not handled");
-            passed.add("PASS: Colab failure keeps JWT; malformed PNG and missing login produce explicit errors");
+            passed.add("PASS: FastAPI detail errors; relay 401 and Colab failure keep shopping session; malformed PNG and missing login rejected");
 
             byte[] oversized = new byte[TryOnImages.MAX_PERSON_BYTES + 1]; Uri tooLarge = photo(oversized);
             CountDownLatch checked = new CountDownLatch(1); AtomicReference<Integer> problem = new AtomicReference<>();

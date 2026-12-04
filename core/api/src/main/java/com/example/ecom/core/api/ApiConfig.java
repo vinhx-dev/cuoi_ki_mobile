@@ -13,6 +13,7 @@ public final class ApiConfig {
     private ApiConfig() {}
 
     public static final String BASE_URL = BuildConfig.BASE_URL;
+    public static final String TRY_ON_BASE_URL = BuildConfig.TRY_ON_BASE_URL;
 
     public static final int TIMEOUT_MS = 15_000;
 }

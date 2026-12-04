@@ -15,6 +15,8 @@
     <string name="try_on_preview_description">Ảnh của bạn, bấm để xem lớn</string>
     <string name="try_on_photo_unreadable">Không đọc được ảnh. Vui lòng chọn lại ảnh JPG hoặc PNG hợp lệ, tối đa 10 MiB.</string>
     <string name="try_on_photo_too_large">Ảnh vượt quá 10 MiB. Vui lòng chọn ảnh nhỏ hơn.</string>
+    <string name="try_on_garment_too_large">Ảnh trang phục vượt quá 10 MiB. Vui lòng chọn sản phẩm có ảnh nhỏ hơn.</string>
+    <string name="try_on_service_unauthorized">Dịch vụ thử đồ yêu cầu khóa truy cập. Vui lòng kiểm tra cấu hình máy chủ.</string>
     <string name="try_on_photo_format">Chỉ hỗ trợ ảnh JPG hoặc PNG. Vui lòng chọn ảnh khác.</string>
     <string name="try_on_photo_required">Hãy chọn ảnh của bạn trước khi tạo ảnh thử đồ.</string>
     <string name="try_on_login_required">Bạn cần đăng nhập lại để sử dụng chức năng thử đồ.</string>

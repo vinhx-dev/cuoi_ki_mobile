@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Local previews; TryOnApi uploads the selected person only after Generate is pressed. */
+/** Local previews; both photos are uploaded only after Generate is pressed. */
 public final class TryOnImages {
     public static final int MAX_PERSON_BYTES = 10 * 1024 * 1024;
     private static final int MAX_EDGE = 1600;

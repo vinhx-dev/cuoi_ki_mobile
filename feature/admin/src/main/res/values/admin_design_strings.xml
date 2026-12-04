@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="admin_workspace">KHÔNG GIAN QUẢN TRỊ</string>
     <string name="admin_overview_eyebrow">CỬA HÀNG CỦA BẠN</string>
     <string name="admin_overview_title">Tổng quan cửa hàng</string>
     <string name="admin_address_unset">Chưa cập nhật địa chỉ</string>

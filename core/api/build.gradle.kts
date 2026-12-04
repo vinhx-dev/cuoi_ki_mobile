@@ -16,6 +16,8 @@ val localProperties = Properties().apply {
 val baseUrl: String = localProperties.getProperty("api.baseUrl")
     ?: localProperties.getProperty("baseUrl")
     ?: "http://10.0.2.2:8080/api/"
+val tryOnBaseUrl: String = localProperties.getProperty("tryOn.baseUrl")
+    ?: "http://10.0.2.2:8081/api/"
 
 android {
     namespace = "com.example.ecom.core.api"
@@ -24,6 +26,7 @@ android {
     defaultConfig {
         minSdk = 24
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
+        buildConfigField("String", "TRY_ON_BASE_URL", "\"$tryOnBaseUrl\"")
     }
 
     buildFeatures {

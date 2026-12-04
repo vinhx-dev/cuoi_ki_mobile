@@ -70,7 +70,12 @@ tối đa 1600 pixel và 2 MiB; backend cho phép file tối đa 10 MB.
 
 Backend cần ba biến `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
 `CLOUDINARY_API_SECRET` trong `.env`, rồi khởi động lại để nạp cấu hình.
-Commit backend hiện tại không cung cấp `/try-on`; các lối vào thử đồ đã ẩn.
+Backend bán hàng hiện tại không cung cấp `/try-on`. Nút thử đồ trong chi tiết
+sản phẩm gọi dịch vụ Python độc lập tại `http://10.0.2.2:8081/api/try-on`, gửi
+hai file `person` (JPEG) và `garment` (PNG từ ảnh sản phẩm). Đổi địa chỉ qua
+`tryOn.baseUrl` trong `local.properties`, rồi build lại app. URL và khóa Colab
+đặt trong `.env` của dịch vụ Python; app không gửi Bearer token bán hàng sang
+dịch vụ này. Xem cách chạy dịch vụ trong [README](../README.md#thử-đồ-bằng-ảnh).
 
 ## Build và kiểm tra
 
