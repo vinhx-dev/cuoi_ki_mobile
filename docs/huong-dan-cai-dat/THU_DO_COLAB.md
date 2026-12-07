@@ -6,7 +6,7 @@ Android: `D:\Mobie\cuoi_ki_mobile`. Backend: `D:\Mobie\cuoi_ki_mobile_be`.
 
 - Nút **Thử đồ** trên chi tiết sản phẩm truyền `productId` qua navigation hiện có.
 - Màn hình Java dùng `ActivityResultContracts.OpenDocument` cho JPG/PNG, xem trước ảnh, đổi ảnh và thử lại. Kiểm tra **file gốc tối đa 10 MiB** trước khi giải mã; ảnh xem trước được định hướng theo EXIF và thu nhỏ trước khi mã hóa JPEG để tải lên.
-- Android gọi **Spring Boot** tại `ApiConfig.BASE_URL + /try-on`, gửi multipart `person` (file) và `productId` (text). Dùng `AuthNetwork`, `AuthInterceptor`, `TokenAuthenticator` hiện có để gửi/refresh JWT. Không có khóa Colab trong Android.
+- Android gọi **Spring Boot** tại `ApiConfig.BASE_URL + /try-on`, gửi multipart `person` (file) và `productId` (text). Dùng `AuthNetwork` + `AuthInterceptor` (401 thì tự refresh rồi gọi lại) để gửi JWT. Không có khóa Colab trong Android.
 - Backend mapping `/try-on`; `server.servlet.context-path=/api` đã cung cấp tiền tố. URL ngoài là **POST `/api/try-on`**, không phải `/api/api/try-on`.
 - `TryOnService` lấy đúng `product.tryOnImage`, kiểm tra PNG/JPG Base64 và giải mã thành byte ảnh gốc. Không lấy ảnh chính làm ảnh áo thay thế. Transaction DB kết thúc trước khi chờ AI.
 - `TryOnAiClient` gửi multipart **`person` + `garment`** tới URL Colab đầy đủ; `garment` có filename `garment.png` hoặc `garment.jpg` và MIME tương ứng `image/png` hoặc `image/jpeg` theo nội dung ảnh. Header **`X-API-Key`** lấy từ `TRY_ON_API_TOKEN` của backend; không ghi khóa vào log.

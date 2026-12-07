@@ -66,8 +66,7 @@ public final class VirtualTryOnSmokeTest extends Instrumentation {
             nav = ((NavHostFragment)activity.getSupportFragmentManager().findFragmentById(R.id.navHostFragment)).getNavController();
             // UI-only fixture session, as in CustomerUiSmokeTest; production authentication is unchanged.
             AppRouter.install(nav, () -> true);
-            com.example.ecom.core.api.ApiClient.getInstance(activity).setUnauthorizedListener(null);
-            com.example.ecom.core.api.auth.AuthNetwork.get(activity).setExpiredListener(null);
+            com.example.ecom.core.api.auth.AuthNetwork.get(activity).setSessionExpiredListener(null);
             if (!launched) { launched = true; nav.navigate("product/" + PRODUCT_ID); }
         }
     }

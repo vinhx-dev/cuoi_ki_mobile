@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.ecom.core.data.LocalCart;
 import com.example.ecom.core.ui.format.Formatter;
-import com.example.ecom.core.ui.image.InlineImageLoader;
+import com.example.ecom.core.ui.shop.ProductImages;
 import com.example.ecom.feature.order.R;
 
 import java.util.ArrayList;
@@ -95,19 +95,8 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.VH> {
         h.productPrice.setText(Formatter.money(item.product != null ? item.product.price : 0));
         h.quantity.setText(String.valueOf(item.quantity));
 
-        if (h.imgProduct != null) {
-            String imgUrl = item.product != null ? item.product.imageUrl : "";
-            if (imgUrl != null && !imgUrl.trim().isEmpty()) {
-                h.imgProduct.setPadding(0, 0, 0, 0);
-                h.imgProduct.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                InlineImageLoader.load(h.imgProduct, imgUrl, R.drawable.ic_placeholder_clothing);
-            } else {
-                int p10 = (int) (10 * h.itemView.getContext().getResources().getDisplayMetrics().density);
-                h.imgProduct.setPadding(p10, p10, p10, p10);
-                h.imgProduct.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                h.imgProduct.setImageResource(R.drawable.ic_placeholder_clothing);
-            }
-        }
+        ProductImages.load(h.imgProduct, item.productId,
+                item.product != null ? item.product.imageUrl : "", R.drawable.ic_placeholder_clothing);
 
         h.checkBox.setOnCheckedChangeListener(null);
         h.checkBox.setChecked(item.checked);
@@ -115,6 +104,8 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.VH> {
             item.checked = isChecked;
             if (listener != null) listener.onItemCheckChanged();
         });
+        // Bấm vào bất kỳ chỗ nào trên card cũng chọn / bỏ chọn
+        h.itemView.setOnClickListener(v -> h.checkBox.toggle());
 
         h.btnMinus.setOnClickListener(v -> {
             if (listener != null) listener.onItemQuantityChanged(item, -1);

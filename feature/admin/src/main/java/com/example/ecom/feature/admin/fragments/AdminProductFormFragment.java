@@ -53,7 +53,9 @@ public class AdminProductFormFragment extends AdminFragment {
     private List<AdminCategory> categories = new ArrayList<>();
     private long[] categoryOptionIds = new long[0];
     private static final int[] INPUTS = {R.id.inputNameLayout,R.id.inputPriceLayout,R.id.inputStockLayout,
-        R.id.inputDescriptionLayout,R.id.inputSizesLayout,R.id.inputSoldCountLayout,R.id.inputForAiLayout};
+        R.id.inputDescriptionLayout,R.id.inputSizesLayout,R.id.inputSoldCountLayout,
+        R.id.inputGenderLayout,R.id.inputStyleLayout,R.id.inputMaterialLayout,R.id.inputTagsLayout};
+    private ProductAiInfo ai = new ProductAiInfo();
 
     @Override public void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
@@ -121,8 +123,15 @@ public class AdminProductFormFragment extends AdminFragment {
             tryOnUri=null; tryOnRemoved=false; tryOnData=""; tryOnError=null;
             edit(R.id.inputSizesLayout).setText(android.text.TextUtils.join(", ",source.sizes));
             edit(R.id.inputSoldCountLayout).setText(String.valueOf(source.soldCount));
-            edit(R.id.inputForAiLayout).setText(source.forAI==null || source.forAI==org.json.JSONObject.NULL?"null":
-                source.forAI instanceof String?org.json.JSONObject.quote((String)source.forAI):source.forAI.toString());
+            ai=ProductAiInfo.from(source.forAI);
+            edit(R.id.inputGenderLayout).setText(ai.gender);
+            edit(R.id.inputStyleLayout).setText(ai.style);
+            edit(R.id.inputMaterialLayout).setText(ai.material);
+            edit(R.id.inputTagsLayout).setText(android.text.TextUtils.join(", ",ai.tags));
+            ((TextView)root.findViewById(R.id.textAiAuto)).setText(
+                !ai.autoError.isEmpty()?getString(R.string.admin_ai_auto_error,ai.autoError):
+                ai.hasAuto()?getString(R.string.admin_ai_auto_value,ai.autoCategory,ai.autoSubCategory,ai.autoColor):
+                getString(R.string.admin_ai_auto_pending));
             if(draft!=null) {
                 categoryId=draft.getLong("categoryId",categoryId);
                 for(int inputId:INPUTS) edit(inputId).setText(draft.getString(String.valueOf(inputId),""));
@@ -145,27 +154,28 @@ public class AdminProductFormFragment extends AdminFragment {
         });
     }
     private void dropdown() {
-        String[] labels=getResources().getStringArray(R.array.admin_product_categories);
-        categoryOptionIds=new long[labels.length];
+        // Danh mục lấy từ server (GET /categories), không cố định trong app.
+        List<String> labels=new ArrayList<>();
+        List<Long> ids=new ArrayList<>();
         int selected=-1;
-        for(int index=0;index<labels.length;index++) {
-            for(AdminCategory category:categories) {
-                if(category.id>0 && category.name!=null && labels[index].equalsIgnoreCase(category.name.trim())) {
-                    categoryOptionIds[index]=category.id;
-                    if(category.id==categoryId) selected=index;
-                    break;
-                }
-            }
+        for(AdminCategory category:categories) {
+            if(category.id<=0 || category.name==null || category.name.trim().isEmpty()) continue;
+            if(category.id==categoryId) selected=labels.size();
+            labels.add(category.name.trim()); ids.add(category.id);
         }
+        categoryOptionIds=new long[ids.size()];
+        for(int i=0;i<ids.size();i++) categoryOptionIds[i]=ids.get(i);
         if(selected<0) categoryId=0;
         AutoCompleteTextView input=root.findViewById(R.id.inputCategory);
-        AdminUi.dropdown(input,Arrays.asList(labels));
-        input.setText(selected<0?"":labels[selected],false);
+        AdminUi.dropdown(input,labels);
+        input.setText(selected<0?"":labels.get(selected),false);
+        ((TextInputLayout)root.findViewById(R.id.inputCategoryLayout)).setHelperText(
+            labels.isEmpty()?getString(R.string.admin_error_no_categories):null);
     }
     private EditText edit(int id) { return ((TextInputLayout)root.findViewById(id)).getEditText(); }
     private String value(int id) { return edit(id).getText().toString().trim(); }
     private void error(int id,int message) {
-        if(id==R.id.inputForAiLayout || id==R.id.inputSoldCountLayout)
+        if(id==R.id.inputSoldCountLayout)
             root.findViewById(R.id.productAdvancedFields).setVisibility(View.VISIBLE);
         TextInputLayout input=root.findViewById(id); input.setError(getString(message)); input.requestFocus();
     }
@@ -243,16 +253,12 @@ public class AdminProductFormFragment extends AdminFragment {
             if(trimmed.isEmpty()||trimmed.length()>50) { error(R.id.inputSizesLayout,R.string.admin_error_size); return; }
             p.sizes.add(trimmed);
         }
-        try {
-            String json=value(R.id.inputForAiLayout);
-            if(json.isEmpty()) json="null";
-            // Validate standard JSON before converting to org.json's body representation.
-            com.google.gson.stream.JsonReader reader=new com.google.gson.stream.JsonReader(new java.io.StringReader(json));
-            reader.setLenient(false);
-            JsonElement parsed=com.google.gson.internal.Streams.parse(reader);
-            if(reader.peek()!=com.google.gson.stream.JsonToken.END_DOCUMENT) throw new IllegalArgumentException();
-            p.forAI=new org.json.JSONTokener(parsed.toString()).nextValue();
-        } catch(Exception e) { error(R.id.inputForAiLayout,R.string.admin_error_json); return; }
+        // Chỉ cập nhật phần admin nhập (item.manual); phần AI tự điền (item.auto) giữ nguyên.
+        ai.gender=value(R.id.inputGenderLayout);
+        ai.style=value(R.id.inputStyleLayout);
+        ai.material=value(R.id.inputMaterialLayout);
+        ai.setTags(value(R.id.inputTagsLayout));
+        p.forAI=ai.toForAI();
         this.<AdminProduct>action("product:"+id,cb -> adminViewModel.saveProduct(p,cb),saved -> {
             leaving=true; toast(getString(R.string.admin_saved)); AdminRouter.back(this);
         },R.id.btnSaveProduct,R.id.btnCancelProduct,R.id.btnAddImages,R.id.btnRemoveImage,

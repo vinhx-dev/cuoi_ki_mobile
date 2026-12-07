@@ -12,7 +12,7 @@ import com.example.ecom.core.ui.base.UiState;
 import com.example.ecom.feature.profile.data.ProfileApi;
 import com.example.ecom.feature.profile.data.User;
 
-/** ≈ useProfile(): thông tin tài khoản + thống kê + đăng xuất. */
+/** ≈ useProfile(): thông tin tài khoản, sửa thông tin, thống kê, đăng xuất. */
 public class ProfileViewModel extends BaseViewModel {
 
     private final ProfileApi profileApi;
@@ -35,6 +35,11 @@ public class ProfileViewModel extends BaseViewModel {
     public void load() {
         fetch(user, profileApi::getMe);
         fetch(stats, profileApi::getShoppingStats);
+    }
+
+    /** Lưu xong thì trang tự hiện thông tin mới (không cần gọi lại GET). */
+    public void updateProfile(String fullName, String phone, String address, ApiCallback<User> cb) {
+        profileApi.updateProfile(fullName, phone, address, updateOnSuccess(user, cb));
     }
 
     public void logout(ApiCallback<Object> cb) {

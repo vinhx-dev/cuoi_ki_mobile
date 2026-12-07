@@ -3,7 +3,7 @@
 Base code app bán hàng Android viết bằng Java: Single Activity, chia nhiều module (multi-module), điều hướng bằng Jetpack Navigation.
 App chỉ chứa **frontend**. Backend là một project Maven riêng, app gọi tới qua HTTP/JSON (xem mục [API](#5-api-contract)).
 
-Tính năng có sẵn: đăng nhập/đăng ký, danh sách và tìm kiếm sản phẩm, chi tiết sản phẩm, đặt hàng, danh sách và chi tiết đơn, huỷ đơn, hồ sơ, đăng xuất.
+Tính năng có sẵn: đăng nhập/đăng ký, danh sách và tìm kiếm sản phẩm, chi tiết sản phẩm, đặt hàng, danh sách và chi tiết đơn, huỷ đơn, hồ sơ (xem / sửa), lịch sử mua hàng, đăng xuất. Admin: tổng quan (kèm sản phẩm sắp hết hàng), sản phẩm, danh mục, đơn hàng, người dùng, doanh thu.
 
 ---
 
@@ -14,8 +14,8 @@ Tính năng có sẵn: đăng nhập/đăng ký, danh sách và tìm kiếm sả
 | `<RouterProvider>` | `MainActivity`: **chỉ** chứa NavHost để hiển thị trang | `app/` |
 | `<Routes>` + `<ProtectedRoute>` | `AppPages`: khai báo mọi trang, mỗi trang chọn **layout** và **có cần đăng nhập không** | `core/navigation/` |
 | `useNavigate()` | `AppRouter.toXxx(...)` (tự chặn trang cần đăng nhập) | `core/navigation/` |
-| 1 instance `axios` dùng chung | `ApiClient`: `get/post/put/delete` (JSON) + `upload` (ảnh, multipart) | `core/api/` |
-| `localStorage` | `LocalStorage`, `SessionManager` | `core/data/` |
+| 1 instance `axios` dùng chung | `ApiClient`: `get/post` (JSON) + `upload` (ảnh, multipart) + `getAllPages` | `core/api/` |
+| `localStorage` | `TokenManager` (token + user đăng nhập) | `core/data/` |
 | `layouts/MainLayout/`, `AdminLayout/`... | `core/ui/src/main/layouts/<tên>/` | `core/ui/` |
 | `features/home/pages/HomePage.jsx` | `HomeFragment` + `fragment_home.xml` | `feature/home/` |
 | `features/home/hooks/useHome.js` | `HomeViewModel` | `feature/home/` |
@@ -37,7 +37,7 @@ MainActivity (NavHost)
 Luồng dữ liệu của 1 trang:
 
 ```
-HomeFragment (page) ─► HomeViewModel (hook) ─► data/ProductApi (feature) ─► ApiClient (core) ─HTTP─► Backend
+OrdersFragment (page) ─► OrdersViewModel (hook) ─► data/OrderApi (feature) ─► ApiClient (core) ─HTTP─► Backend
       ▲                       │
       └── observe(state) ◄────┘   LiveData<UiState<T>>: tự loading, tự toast lỗi, giữ được khi xoay màn hình
 ```
@@ -45,7 +45,10 @@ HomeFragment (page) ─► HomeViewModel (hook) ─► data/ProductApi (feature)
 - **Mỗi trang tự quản lý dữ liệu của nó** trong ViewModel riêng. Fragment không gọi API trực tiếp.
 - **Mỗi feature tự giữ API và model của nó** trong `data/`. `core:api` chỉ có hàm gọi chung, không biết gì về sản phẩm hay đơn hàng.
 - Hành động (đăng nhập, đặt hàng...): `vm.xxx(..., apiCallback(data -> ...))`, giống `mutation.mutate(data, { onSuccess })`.
-- Khi API trả **401**, `ApiClient` xoá phiên đăng nhập và `MainActivity` đưa về Login.
+- Token xử lý tập trung ở `core/api/auth/AuthInterceptor`, kiểm tra theo status:
+  - **401** (access token hết hạn): tự gọi `/auth/refresh`, lưu token mới rồi gọi lại request. Refresh cũng hỏng thì xoá phiên và `AuthNetwork` báo cho màn hình đang mở để về Login.
+  - **403** (không có quyền): trả lỗi cho màn hình, giữ nguyên phiên đăng nhập.
+  - Màn hình nhận `onError(message, status)`; so `status` với hằng số trong `HttpStatus`.
 
 ## 2. Cấu trúc thư mục
 
@@ -60,12 +63,15 @@ ecom_app/
 │   │   ├── Access.java                    PUBLIC / LOGIN_REQUIRED
 │   │   └── RouteTable.java                bộ dựng NavGraph (không cần sửa)
 │   ├── api/                               :core:api   ≈ axios
-│   │   ├── ApiClient.java                 ★ get / post / put / delete / upload
+│   │   ├── ApiClient.java                 ★ get / post / upload / getAllPages
+│   │   ├── HttpStatus.java                mã 401 / 403 / 404... + câu báo lỗi mặc định
+│   │   ├── Json.java                      đọc "data": object / array / list / ngày giờ
+│   │   ├── auth/AuthInterceptor.java      gắn token, 401 -> refresh + gọi lại, 403 -> báo không có quyền
+│   │   ├── auth/TokenRefresher.java       đổi refresh token lấy token mới (1 luồng / lần)
 │   │   ├── JsonBody.java, MultipartBody.java, FilePart.java   body JSON / form có ảnh
 │   │   └── HttpTransport.java, ApiConfig.java, ApiCallback.java ...
 │   ├── data/                              :core:data  ≈ localStorage
-│   │   ├── LocalStorage.java              get / set / remove / clear
-│   │   └── SessionManager.java            token + tên user đăng nhập
+│   │   └── TokenManager.java              access / refresh token + user đăng nhập
 │   └── ui/                                :core:ui
 │       ├── src/main/layouts/              ★ MỖI LAYOUT 1 THƯ MỤC
 │       │   ├── none/    layout_none.xml
@@ -110,7 +116,7 @@ Quy tắc chung: **chỉ truyền ID, trang mới tự tải dữ liệu của n
 | Mở trang kèm bộ lọc, từ khoá | Tham số tuỳ chọn: `home?query={query}` | `useSearchParams()` | ✅ đang dùng |
 | Trang con trả kết quả về trang trước (chọn địa chỉ, chọn ảnh...) | `previousBackStackEntry.savedStateHandle` của Navigation | `navigate(-1)` kèm state | Gợi ý, chưa làm |
 | Nhiều bước của 1 luồng (giỏ hàng → địa chỉ → thanh toán) | ViewModel dùng chung cho nhóm trang đó | Context bọc 1 nhóm route | Gợi ý, chưa làm |
-| Dữ liệu cả app cùng dùng (user đăng nhập, số lượng giỏ hàng) | Store dùng chung trong `core` (`LiveData`) | Redux / Zustand / Context | Gợi ý, chưa làm (hiện chỉ có `SessionManager`) |
+| Dữ liệu cả app cùng dùng (user đăng nhập, số lượng giỏ hàng) | Store dùng chung trong `core` (`LiveData`) | Redux / Zustand / Context | Gợi ý, chưa làm (hiện chỉ có `TokenManager`) |
 
 ## 3. Yêu cầu môi trường
 
@@ -201,7 +207,7 @@ Path nằm trong class API của từng feature (vd. `feature/order/.../data/Ord
 3. Thêm 1 dòng vào `AppLayout.xmlOf()` trong `core/ui/.../layout/`.
 
 ### Gọi thêm một API
-1. Trong feature cần dùng: thêm hàm vào `data/XxxApi.java`, gọi `api.get / post / put / delete(...)`. Body JSON tạo nhanh bằng `ApiClient.json("key", value, ...)`.
+1. Trong feature cần dùng: thêm hàm vào `data/XxxApi.java`, gọi `api.get / post / upload / getAllPages(...)`. Body JSON tạo nhanh bằng `ApiClient.json("key", value, ...)`.
 2. Gửi ảnh: `api.upload(path, fields, List.of(FilePart.fromUri(context, "avatar", uri)), parser, cb)`.
 3. Thêm model vào `data/` (nếu cần), có hàm `fromJson(...)`.
 4. ViewModel: `fetch(state, cb -> xxxApi.getXxx(cb))` để tải dữ liệu, hoặc nhận `ApiCallback` từ Fragment cho hành động.

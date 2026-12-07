@@ -20,12 +20,14 @@ import java.util.regex.Pattern;
  *
  * Mỗi trang được gắn sẵn các tham số ẩn để layout dùng chung đọc lại:
  *   ARG_LAYOUT: layout của trang (NONE / MAIN / DETAIL / ADMIN)
+ *   ARG_TITLE : tiêu đề hiện trên header (layout BACK)
  *   ARG_ROUTE : đường dẫn của trang (để bottom bar biết tab nào đang chọn)
  */
 public final class RouteTable {
 
     public static final String ARG_LAYOUT = "_layout";
     public static final String ARG_ROUTE = "_route";
+    public static final String ARG_TITLE = "_title";
 
     private final List<Page> pages = new ArrayList<>();
     private String startRoute;
@@ -79,6 +81,7 @@ public final class RouteTable {
             }
             dest.addArgument(ARG_LAYOUT, stringArg(page.layout.name()));
             dest.addArgument(ARG_ROUTE, stringArg(page.route));
+            dest.addArgument(ARG_TITLE, stringArg(page.title));
             dest.setRoute(page.route); // phải gọi sau khi đã khai báo tham số
             graph.addDestination(dest);
         }
@@ -106,6 +109,7 @@ public final class RouteTable {
         final String fragmentClass;
         final LayoutType layout;
         final Access access;
+        String title = "";
         final Map<String, NavArgument> args = new LinkedHashMap<>();
         /** "product/{productId}" -> regex "product/[^/]+" (bỏ phần ?query). */
         final Pattern pattern;
@@ -117,6 +121,12 @@ public final class RouteTable {
             this.access = access;
             String pathOnly = route.split("\\?", 2)[0];
             this.pattern = Pattern.compile(pathOnly.replaceAll("\\{[^}]+\\}", "[^/]+"));
+        }
+
+        /** Tiêu đề trên header (dùng cho layout BACK). */
+        public Page title(String title) {
+            this.title = title;
+            return this;
         }
 
         /** Tham số số nguyên bắt buộc, vd. {productId}. */

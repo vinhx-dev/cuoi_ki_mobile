@@ -11,7 +11,7 @@
         android:id="@+id/headerBar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#EB6A1B"
+        android:background="#FFFFFF"
         android:paddingHorizontal="16dp">
 
         <!-- Nút quay lại (←) -->
@@ -23,7 +23,8 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Quay lại"
             android:padding="4dp"
-            android:src="@drawable/ic_arrow_back_white" />
+            android:src="@drawable/ic_arrow_back_white"
+            app:tint="#202124" />
 
         <!-- Tiêu đề "Giỏ hàng" -->
         <TextView
@@ -32,9 +33,9 @@
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
             android:text="Giỏ hàng"
-            android:textColor="#FFFFFF"
+            android:textColor="#202124"
             android:textSize="18sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <!-- Nút 3 chấm (⋮) -->
         <ImageView
@@ -46,8 +47,14 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Tùy chọn"
             android:padding="4dp"
-            android:src="@drawable/ic_more_vert_white" />
+            android:src="@drawable/ic_more_vert_white"
+            app:tint="#202124" />
     </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#ECEEF1" />
 
     <!-- THANH CÔNG CỤ XÓA NHANH PHÍA TRÊN DANH SÁCH -->
     <RelativeLayout
@@ -148,13 +155,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="0đ"
-                android:textColor="#EB6A1B"
+                android:textColor="@color/primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Nút Thanh toán -->
         <androidx.appcompat.widget.AppCompatButton
+            android:textAllCaps="false"
             android:id="@+id/btnCheckout"
             android:layout_width="wrap_content"
             android:layout_height="44dp"
@@ -162,7 +170,7 @@
             android:clickable="true"
             android:focusable="true"
             android:paddingHorizontal="24dp"
-            android:text="THANH TOÁN"
+            android:text="Thanh toán"
             android:textColor="#FFFFFF"
             android:textSize="15sp"
             android:textStyle="bold" />

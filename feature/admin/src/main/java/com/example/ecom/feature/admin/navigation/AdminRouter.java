@@ -22,6 +22,7 @@ public final class AdminRouter {
     public static void toAdminOrders(Fragment from) { toAdminTab(nav(from), R.id.adminOrdersFragment); }
     public static void toAdminUsers(Fragment from) { toAdminTab(nav(from), R.id.adminUsersFragment); }
     public static void toAdminRevenue(Fragment from) { toAdminTab(nav(from), R.id.adminRevenueFragment); }
+    public static void toAdminCategories(Fragment from) { nav(from).navigate(R.id.adminCategoriesFragment); }
     public static void toAdminSettings(Fragment from) { toAdminSettings(nav(from)); }
     public static void toAdminSettings(NavController nav) { nav.navigate(R.id.adminSettingsFragment); }
 

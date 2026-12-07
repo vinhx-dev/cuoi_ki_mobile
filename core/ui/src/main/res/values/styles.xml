@@ -6,4 +6,8 @@
     <style name="ShapeAppearance.Circle" parent="ShapeAppearance.MaterialComponents.SmallComponent">
         <item name="cornerSize">50%</item>
     </style>
+    <!-- Ảnh sản phẩm: chỉ bo rất nhẹ -->
+    <style name="ShapeAppearance.Image" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerSize">1dp</item>
+    </style>
 </resources>

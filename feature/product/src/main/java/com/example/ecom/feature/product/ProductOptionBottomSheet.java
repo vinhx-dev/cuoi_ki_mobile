@@ -66,10 +66,7 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         handleLp.gravity=Gravity.CENTER;
         handleLp.bottomMargin=ShopViews.dp(c,12);
         content.addView(handle,handleLp);
-        LinearLayout title=ShopViews.row(c);
-        TextView heading=ShopViews.text(c,buy?"Mua ngay":"Thêm vào giỏ hàng",20,true);
-        title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        content.addView(title);
+        // Không có tiêu đề drawer: vào thẳng ảnh + giá + lựa chọn
         if(product==null) {
             content.addView(ShopViews.text(c,"Không thể tải sản phẩm. Vui lòng đóng và mở lại.",14,false));
             return scroll;
@@ -77,8 +74,16 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         int available = Math.min(product.stock, 1000);
         quantity=Math.max(1,Math.min(quantity,Math.max(1,available)));
         LinearLayout summary=ShopViews.row(c);
+        // Cột ảnh: ảnh + "Tồn kho: N" ngay bên dưới (chữ nhỏ, mảnh; hết hàng thì đỏ)
+        LinearLayout imageColumn=ShopViews.column(c);
         ImageView image=ShopViews.image(c,product,100);
-        summary.addView(image,new LinearLayout.LayoutParams(ShopViews.dp(c,100),ShopViews.dp(c,100)));
+        imageColumn.addView(image,new LinearLayout.LayoutParams(ShopViews.dp(c,100),ShopViews.dp(c,100)));
+        TextView stock=ShopViews.text(c,"Tồn kho: "+Math.max(0,product.stock),11,false);
+        stock.setTypeface(android.graphics.Typeface.create("sans-serif-light",android.graphics.Typeface.NORMAL));
+        stock.setTextColor(product.stock>0?ShopViews.MUTED:0xFFD32F2F);
+        stock.setPadding(0,ShopViews.dp(c,4),0,0);
+        imageColumn.addView(stock);
+        summary.addView(imageColumn);
         LinearLayout info=ShopViews.column(c);
         info.setPadding(ShopViews.dp(c,16),0,0,0);
         info.addView(ShopViews.text(c,product.name,15,true));
@@ -141,6 +146,7 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         }
         content.addView(sizes);
         View tryOn=inflater.inflate(R.layout.view_product_try_on_button,content,false);
+        ((TextView)tryOn).setText("Thử đồ");
         tryOn.setOnClickListener(v->{
             detailViewModel.rememberOptions(quantity,size);
             dismiss();
@@ -150,13 +156,14 @@ public class ProductOptionBottomSheet extends BottomSheetDialogFragment {
         TextView error=ShopViews.text(c,"",13,false);
         error.setTextColor(0xFFB3261E);
         content.addView(error);
-        MaterialButton confirm=ShopViews.button(c,"Xác nhận");
+        MaterialButton confirm=ShopViews.button(c,buy?"Mua ngay":"Thêm ngay");
         confirm.setEnabled(available>0);
         content.addView(confirm,new LinearLayout.LayoutParams(-1,-2));
-        if(available==0)error.setText("Đã hết tồn kho khả dụng; kiểm tra số lượng trong giỏ hàng.");
+        // Hết hàng: chữ đỏ ngay trên nút
+        if(available==0) { error.setText("Sản phẩm đã hết hàng"); error.setTextColor(0xFFD32F2F); error.setPadding(0,ShopViews.dp(c,8),0,ShopViews.dp(c,4)); }
         confirm.setOnClickListener(v-> {
             if (!product.sizes.isEmpty() && !product.sizes.contains(size)) {
-                error.setText("Vui lòng chọn size trước khi xác nhận.");
+                error.setText("Vui lòng chọn size trước.");
                 return;
             }
             if(quantity<1||quantity>available) {

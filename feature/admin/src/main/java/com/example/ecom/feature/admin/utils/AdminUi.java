@@ -85,11 +85,11 @@ public final class AdminUi {
     }
     public static void badge(TextView view,String value,int foreground,int background) {
         view.setText(value);
+        // Trạng thái chỉ thể hiện bằng màu chữ, không bọc nền (tham số background giữ để không đổi chỗ gọi).
         view.setTextColor(androidx.core.content.ContextCompat.getColor(view.getContext(),foreground));
-        android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-        shape.setColor(androidx.core.content.ContextCompat.getColor(view.getContext(),background));
-        shape.setCornerRadius(dp(view.getContext(),8)); view.setBackground(shape);
-        view.setPadding(dp(view.getContext(),9),dp(view.getContext(),5),dp(view.getContext(),9),dp(view.getContext(),5));
+        view.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        view.setBackground(null);
+        view.setPadding(0,0,0,0);
     }
     public static void orderBadge(TextView view,String status) {
         int color=R.color.admin_text_secondary,background=R.color.admin_background_secondary;

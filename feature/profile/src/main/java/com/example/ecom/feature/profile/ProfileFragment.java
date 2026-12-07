@@ -7,9 +7,12 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.ecom.core.api.ApiCallback;
 import com.example.ecom.core.navigation.AppRouter;
 import com.example.ecom.core.ui.base.BaseFragment;
+import com.example.ecom.core.ui.base.UiState;
 import com.example.ecom.core.ui.format.Formatter;
+import com.example.ecom.feature.profile.data.User;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 /** Trang cá nhân người dùng (Tôi). ≈ ProfilePage.jsx */
@@ -41,13 +44,17 @@ public class ProfileFragment extends BaseFragment {
             });
         }
 
-        View btnSettings = view.findViewById(R.id.btnSettings);
-        if (btnSettings != null) {
-            btnSettings.setOnClickListener(v -> toast("Cài đặt tài khoản"));
-        }
+        View.OnClickListener editProfile = v -> {
+            UiState<User> state = vm.getUser().getValue();
+            if (state == null || state.data == null) return; // chưa tải xong thông tin
+            EditProfileDialog.show(requireContext(), state.data, (name, phone, address) ->
+                    vm.updateProfile(name, phone, address, apiCallback(saved -> toast(getString(R.string.profile_saved)))));
+        };
+        view.findViewById(R.id.btnSettings).setOnClickListener(editProfile);
+        view.findViewById(R.id.btnEditProfile).setOnClickListener(editProfile);
+        view.findViewById(R.id.btnPurchaseHistory).setOnClickListener(v -> AppRouter.toPurchaseHistory(this));
 
         TextView textName = view.findViewById(R.id.textName);
-        TextView textMemberRank = view.findViewById(R.id.textMemberRank);
         TextView textPhone = view.findViewById(R.id.textPhone);
 
         TextView textTotalOrdersCount = view.findViewById(R.id.textTotalOrdersCount);
@@ -58,22 +65,10 @@ public class ProfileFragment extends BaseFragment {
         if (btnLogoutItem != null) {
             btnLogoutItem.setOnClickListener(v -> {
                 btnLogoutItem.setEnabled(false);
-                vm.logout(new com.example.ecom.core.api.ApiCallback<Object>() {
-                    @Override
-                    public void onSuccess(Object data) {
-                        if (isUiActive()) {
-                            toast("Đã đăng xuất");
-                            AppRouter.toLogin(ProfileFragment.this);
-                        }
-                    }
-
-                    @Override
-                    public void onError(String message, int status) {
-                        if (isUiActive()) {
-                            toast("Đã đăng xuất");
-                            AppRouter.toLogin(ProfileFragment.this);
-                        }
-                    }
+                // Server lỗi vẫn xoá token ở máy, nên thành công hay thất bại đều về Login.
+                vm.logout(new ApiCallback<Object>() {
+                    @Override public void onSuccess(Object data) { goToLogin(); }
+                    @Override public void onError(String message, int status) { goToLogin(); }
                 });
             });
         }
@@ -81,11 +76,7 @@ public class ProfileFragment extends BaseFragment {
         // Render thông tin người dùng thật từ API
         observe(vm.getUser(), user -> {
             if (textName != null) textName.setText(user.name);
-            if (textMemberRank != null) textMemberRank.setText("Thành viên thân thiết");
-            if (textPhone != null) {
-                String contact = !user.email.isEmpty() ? user.email : user.phone;
-                textPhone.setText(contact);
-            }
+            if (textPhone != null) textPhone.setText(user.contact());
         });
 
         // Render thống kê đơn hàng thật từ API
@@ -96,5 +87,11 @@ public class ProfileFragment extends BaseFragment {
         });
 
         vm.load();
+    }
+
+    private void goToLogin() {
+        if (!isUiActive()) return;
+        toast(getString(R.string.profile_logged_out));
+        AppRouter.toLogin(this);
     }
 }

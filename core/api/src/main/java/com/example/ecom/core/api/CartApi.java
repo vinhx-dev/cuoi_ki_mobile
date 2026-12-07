@@ -11,7 +11,7 @@ public final class CartApi {
     }
 
     public void add(int productId, int quantity, String size, ApiCallback<JSONObject> cb) {
-        api.requestStrict("POST", "/cart/items", null,
+        api.post("/cart/items",
                 ApiClient.json("productId", productId, "quantity", quantity, "size", size),
                 data -> (JSONObject) data, cb);
     }

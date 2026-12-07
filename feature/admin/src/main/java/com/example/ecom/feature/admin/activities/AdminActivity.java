@@ -66,13 +66,11 @@ public final class AdminActivity extends AppCompatActivity {
         super.onResume();
         if (leaving) return;
         if (!new com.example.ecom.core.data.TokenManager(this).isLoggedIn()) { returnToApp(); return; }
-        com.example.ecom.core.api.ApiClient.getInstance(this).setUnauthorizedListener(this::expired);
-        com.example.ecom.core.api.auth.AuthNetwork.get(this).setExpiredListener(this::expired);
+        com.example.ecom.core.api.auth.AuthNetwork.get(this).setSessionExpiredListener(this::expired);
     }
 
     @Override protected void onPause() {
-        com.example.ecom.core.api.ApiClient.getInstance(this).setUnauthorizedListener(null);
-        com.example.ecom.core.api.auth.AuthNetwork.get(this).setExpiredListener(null);
+        com.example.ecom.core.api.auth.AuthNetwork.get(this).setSessionExpiredListener(null);
         super.onPause();
     }
 

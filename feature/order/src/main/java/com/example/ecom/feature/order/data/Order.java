@@ -42,33 +42,18 @@ public class Order {
             }
         }
         if (arr == null && j.has("productId")) {
+            // Mỗi đơn chỉ có 1 sản phẩm: thông tin sản phẩm nằm ngay trong đơn
+            OrderItem fromOrder = OrderItem.fromJson(j);
             items.add(new OrderItem(j.getInt("productId"), j.getString("name"),
-                    j.getLong("unitPrice"), j.getInt("quantity")));
+                    j.getLong("unitPrice"), j.getInt("quantity"), fromOrder.image));
         }
         int id = j.optInt("id", j.optInt("orderId", 0));
         String status = j.optString("status", j.optString("orderStatus", STATUS_PENDING));
         String address = j.optString("address", j.optString("shippingAddress", ""));
         long total = j.optLong("total", j.optLong("totalPrice", j.optLong("totalAmount", 0)));
-        long createdAt = parseCreatedAt(j);
+        long createdAt = com.example.ecom.core.api.Json.dateMillis(j, "createdAt");
 
         return new Order(id, status, address, total, createdAt, items);
-    }
-
-    private static long parseCreatedAt(JSONObject j) {
-        Object value = j.opt("createdAt");
-        if (value instanceof Number) return ((Number) value).longValue();
-        if (value instanceof String) {
-            String date = (String) value;
-            java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
-                    "yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.ROOT);
-            format.setLenient(false);
-            try {
-                return format.parse(date).getTime();
-            } catch (java.text.ParseException ignored) {
-                return 0;
-            }
-        }
-        return 0;
     }
 
     public static List<Order> listFromJson(JSONArray arr) throws JSONException {

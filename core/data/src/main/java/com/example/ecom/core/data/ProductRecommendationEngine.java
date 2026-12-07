@@ -1,7 +1,5 @@
 package com.example.ecom.core.data;
 
-import android.content.Context;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -11,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,259 +17,206 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Tính toán điểm số gợi ý cá nhân hóa dựa trên hành vi người dùng,
- * thuộc tính sản phẩm và Vector Embedding (Cosine Similarity) từ forAI.
+ * AI gợi ý cá nhân hoá trên máy, 3 bước:
+ *  1. Chấm điểm sản phẩm từ 10 hoạt động gần nhất (điểm hoạt động × hệ số mới/cũ 0.5→1.0).
+ *  2. Dựng hồ sơ sở thích: mỗi giá trị trường for_ai (category, style, gender, color, material, tags)
+ *     của sản phẩm đã chấm được cộng điểm của sản phẩm đó. Từ khoá tìm kiếm vào nhóm riêng.
+ *  3. Chấm từng ứng viên: Σ trọng_số_trường × điểm_hồ_sơ × độ_giống (trùng = 1, gần giống = tỉ lệ từ chung)
+ *     + 6 × cosine(embedding) với từng sản phẩm đã chấm × điểm của nó. Sản phẩm vừa mua ×0.3.
+ * Sắp xếp giảm dần; bằng điểm giữ thứ tự backend.
  */
 public final class ProductRecommendationEngine {
 
-    private static final Pattern NON_ASCII = Pattern.compile("[^a-z0-9]+");
+    // Trọng số từng trường for_ai
+    private static final Map<String, Double> FIELD_WEIGHTS = new LinkedHashMap<>();
+    static {
+        FIELD_WEIGHTS.put("category", 10.0);
+        FIELD_WEIGHTS.put("style", 5.0);
+        FIELD_WEIGHTS.put("tags", 4.0);
+        FIELD_WEIGHTS.put("color", 3.0);
+        FIELD_WEIGHTS.put("material", 3.0);
+        FIELD_WEIGHTS.put("gender", 3.0);
+    }
+    private static final double KEYWORD_WEIGHT = 8.0;
+    private static final double EMBEDDING_WEIGHT = 6.0;
+    private static final double PURCHASED_FACTOR = 0.3;
+
+    private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
     private ProductRecommendationEngine() {}
 
-    public static List<ShopProduct> getRecommendations(Context context, List<ShopProduct> candidates) {
-        if (candidates == null || candidates.isEmpty()) {
-            return Collections.emptyList();
-        }
+    /** Bước 1+2+3. activities = mảng của UserActivityTracker, cũ nhất trước. */
+    public static List<ShopProduct> rank(JSONArray activities, List<ShopProduct> candidates) {
+        if (candidates == null || candidates.isEmpty()) return Collections.emptyList();
+        List<ShopProduct> result = new ArrayList<>(candidates);
+        if (activities == null || activities.length() == 0) return result;
 
-        JSONArray activities = UserActivityTracker.getLocalActivities(context);
-        if (activities.length() == 0) {
-            return new ArrayList<>(candidates);
-        }
-
-        // Map nhanh candidates theo ID để tra cứu thông tin sản phẩm user đã tương tác
-        Map<Integer, ShopProduct> productMap = new HashMap<>();
-        for (ShopProduct p : candidates) {
-            productMap.put(p.id, p);
-        }
-
-        // Gom lịch sử tương tác theo productId (cộng dồn trọng số + suy giảm theo vị trí mới/cũ)
-        Map<Integer, Double> interactionWeights = new HashMap<>();
-        Set<Integer> purchasedIds = new HashSet<>();
-
-        int totalActs = activities.length();
-        for (int i = 0; i < totalActs; i++) {
+        // ----- Bước 1: điểm từng sản phẩm + từ khoá -----
+        Map<Integer, Double> productScores = new HashMap<>();
+        Map<String, Double> keywordScores = new HashMap<>();
+        Set<Integer> purchased = new HashSet<>();
+        int n = activities.length();
+        for (int i = 0; i < n; i++) {
             JSONObject act = activities.optJSONObject(i);
             if (act == null) continue;
-
-            int pid = (int) act.optLong("product_id", 0);
-            String action = act.optString("action", "");
-
-            double baseWeight = 1.0;
-            if (UserActivityTracker.ACTION_CART.equalsIgnoreCase(action)) {
-                baseWeight = 3.0;
-            } else if (UserActivityTracker.ACTION_PURCHASE.equalsIgnoreCase(action)) {
-                baseWeight = 5.0;
-                purchasedIds.add(pid);
+            String type = act.optString("type");
+            double score = UserActivityTracker.scoreOf(type) * (0.5 + 0.5 * (i + 1) / n);
+            if (score <= 0) continue;
+            if (UserActivityTracker.ACTION_SEARCH.equals(type)) {
+                String kw = normalize(act.optString("keyword"));
+                if (!kw.isEmpty()) keywordScores.merge(kw, score, Double::sum);
+                continue;
             }
-
-            // Hành vi càng về cuối mảng (mới nhất) thì hệ số thời gian càng cao (từ 0.5 -> 1.0)
-            double recencyFactor = 0.5 + 0.5 * ((double) (i + 1) / totalActs);
-            double finalWeight = baseWeight * recencyFactor;
-
-            Double current = interactionWeights.get(pid);
-            interactionWeights.put(pid, (current != null ? current : 0.0) + finalWeight);
+            int pid = (int) act.optLong("product_id");
+            if (pid <= 0) continue;
+            productScores.merge(pid, score, Double::sum);
+            if (UserActivityTracker.ACTION_BUY_NOW.equals(type) || UserActivityTracker.ACTION_PURCHASE.equals(type)) {
+                purchased.add(pid);
+            }
         }
 
-        // Trích xuất đặc trưng (thuộc tính + vector) của tất cả sản phẩm 1 lần duy nhất
-        Map<Integer, FeatureData> featureCache = new HashMap<>();
-        for (ShopProduct p : candidates) {
-            featureCache.put(p.id, extractFeatureData(p));
+        Map<Integer, Features> featureCache = new HashMap<>();
+        for (ShopProduct p : candidates) featureCache.put(p.id, Features.of(p.id, p));
+
+        // ----- Bước 2: hồ sơ sở thích -----
+        Map<String, Map<String, Double>> profile = new HashMap<>();
+        List<double[]> seedVectors = new ArrayList<>();
+        List<Double> seedVectorScores = new ArrayList<>();
+        for (Map.Entry<Integer, Double> e : productScores.entrySet()) {
+            Features f = featureCache.get(e.getKey());
+            if (f == null) f = Features.of(e.getKey(), ShopCatalog.get(e.getKey()));
+            if (f == null) continue;
+            for (Map.Entry<String, List<String>> field : f.fields.entrySet()) {
+                Map<String, Double> values = profile.computeIfAbsent(field.getKey(), k -> new HashMap<>());
+                for (String v : field.getValue()) values.merge(v, e.getValue(), Double::sum);
+            }
+            if (f.embedding != null) {
+                seedVectors.add(f.embedding);
+                seedVectorScores.add(e.getValue());
+            }
         }
 
-        // Tính điểm từng sản phẩm ứng viên bằng cách so sánh với các sản phẩm user đã tương tác
+        // ----- Bước 3: chấm ứng viên -----
         Map<Integer, Double> finalScores = new HashMap<>();
-        for (ShopProduct candidate : candidates) {
-            FeatureData candFeat = featureCache.get(candidate.id);
-            double totalScore = 0.0;
-
-            for (Map.Entry<Integer, Double> entry : interactionWeights.entrySet()) {
-                int seedId = entry.getKey();
-                double weight = entry.getValue();
-
-                // Nếu trùng chính sản phẩm đã mua rồi thì bỏ qua để ưu tiên gợi ý món mới tương tự
-                if (candidate.id == seedId && purchasedIds.contains(seedId)) {
-                    continue;
+        for (ShopProduct p : candidates) {
+            Features f = featureCache.get(p.id);
+            double total = 0;
+            for (Map.Entry<String, Double> fw : FIELD_WEIGHTS.entrySet()) {
+                Map<String, Double> values = profile.get(fw.getKey());
+                List<String> mine = f.fields.get(fw.getKey());
+                if (values == null || mine == null) continue;
+                double best = 0;
+                for (String v : mine) {
+                    double s = 0;
+                    for (Map.Entry<String, Double> pv : values.entrySet()) s += pv.getValue() * similarity(v, pv.getKey());
+                    best = Math.max(best, s);
                 }
-
-                ShopProduct seedProduct = productMap.get(seedId);
-                if (seedProduct == null) {
-                    seedProduct = ShopCatalog.get(seedId);
+                total += fw.getValue() * best;
+            }
+            for (Map.Entry<String, Double> kw : keywordScores.entrySet()) {
+                total += KEYWORD_WEIGHT * kw.getValue() * keywordCoverage(kw.getKey(), f.allText);
+            }
+            if (f.embedding != null) {
+                for (int i = 0; i < seedVectors.size(); i++) {
+                    Double cos = cosine(f.embedding, seedVectors.get(i));
+                    if (cos != null) total += EMBEDDING_WEIGHT * Math.max(0, cos) * seedVectorScores.get(i);
                 }
-                if (seedProduct == null) continue;
-
-                FeatureData seedFeat = featureCache.containsKey(seedId)
-                        ? featureCache.get(seedId)
-                        : extractFeatureData(seedProduct);
-
-                double similarity = computePairSimilarity(candFeat, seedFeat);
-                totalScore += weight * similarity;
             }
-
-            // Giảm nhẹ điểm nếu sản phẩm đã từng mua để đa dạng gợi ý
-            if (purchasedIds.contains(candidate.id)) {
-                totalScore *= 0.3;
-            }
-
-            finalScores.put(candidate.id, totalScore);
+            if (purchased.contains(p.id)) total *= PURCHASED_FACTOR;
+            finalScores.put(p.id, total);
         }
 
-        List<ShopProduct> result = new ArrayList<>(candidates);
-        result.sort((p1, p2) -> {
-            double s1 = finalScores.getOrDefault(p1.id, 0.0);
-            double s2 = finalScores.getOrDefault(p2.id, 0.0);
-            return Double.compare(s2, s1);
-        });
-
+        result.sort((a, b) -> Double.compare(finalScores.getOrDefault(b.id, 0.0), finalScores.getOrDefault(a.id, 0.0)));
         return result;
     }
 
-    private static double computePairSimilarity(FeatureData cand, FeatureData seed) {
-        if (cand == null || seed == null) return 0.0;
-        double score = 0.0;
-
-        // 1. Khớp thuộc tính sản phẩm (tương đồng với trọng số bên Backend)
-        score += 10.0 * textSimilarity(cand.category, seed.category);
-        score += 5.0 * textSimilarity(cand.style, seed.style);
-        score += 4.0 * textSimilarity(cand.tags, seed.tags);
-        score += 3.0 * textSimilarity(cand.color, seed.color);
-        score += 3.0 * textSimilarity(cand.material, seed.material);
-
-        // 2. Cosine Similarity cho vector ảnh & vector văn bản từ forAI
-        double vecSim = 0.0;
-        int vecCount = 0;
-
-        Double imgSim = cosineSimilarity(cand.imageVector, seed.imageVector);
-        if (imgSim != null) {
-            vecSim += Math.max(0.0, imgSim);
-            vecCount++;
-        }
-
-        Double txtSim = cosineSimilarity(cand.textVector, seed.textVector);
-        if (txtSim != null) {
-            vecSim += Math.max(0.0, txtSim);
-            vecCount++;
-        }
-
-        if (vecCount > 0) {
-            score += 6.0 * (vecSim / vecCount);
-        }
-
-        return score;
+    /** Trùng hẳn = 1, gần giống = số từ chung / tổng số từ. */
+    static double similarity(String a, String b) {
+        if (a.isEmpty() || b.isEmpty()) return 0;
+        if (a.equals(b)) return 1;
+        Set<String> sa = new HashSet<>(Arrays.asList(a.split(" ")));
+        Set<String> sb = new HashSet<>(Arrays.asList(b.split(" ")));
+        Set<String> union = new HashSet<>(sa);
+        union.addAll(sb);
+        sa.retainAll(sb);
+        return (double) sa.size() / union.size();
     }
 
-    private static FeatureData extractFeatureData(ShopProduct p) {
-        String category = p.category != null ? p.category : "";
-        String style = p.style != null ? p.style : "";
-        String color = p.color != null ? p.color : "";
-        String material = p.material != null ? p.material : "";
-        String tags = p.tags != null ? String.join(" ", p.tags) : "";
-        double[] imageVector = null;
-        double[] textVector = null;
+    /** Tỉ lệ từ của từ khoá xuất hiện trong tên + for_ai của sản phẩm. */
+    private static double keywordCoverage(String keyword, Set<String> words) {
+        String[] tokens = keyword.split(" ");
+        int hit = 0;
+        for (String t : tokens) if (words.contains(t)) hit++;
+        return (double) hit / tokens.length;
+    }
 
-        String forAiStr = ShopCatalog.getForAi(p.id);
-        if (forAiStr != null && !forAiStr.trim().isEmpty()) {
+    private static Double cosine(double[] a, double[] b) {
+        if (a.length != b.length) return null;
+        double dot = 0, na = 0, nb = 0;
+        for (int i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+        if (na == 0 || nb == 0) return null;
+        return dot / (Math.sqrt(na) * Math.sqrt(nb));
+    }
+
+    static String normalize(String input) {
+        if (input == null || input.trim().isEmpty()) return "";
+        String s = Normalizer.normalize(input.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD);
+        return NON_ALNUM.matcher(DIACRITICS.matcher(s).replaceAll("").toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
+    }
+
+    /** Các trường chấm điểm của 1 sản phẩm, lấy từ for_ai (thiếu thì dùng dữ liệu thường của sản phẩm). */
+    private static final class Features {
+        final Map<String, List<String>> fields = new HashMap<>();
+        final Set<String> allText = new HashSet<>();
+        double[] embedding;
+
+        static Features of(int id, ShopProduct p) {
+            String raw = ShopCatalog.getForAi(id);
+            if (p == null && (raw == null || raw.trim().isEmpty())) return null;
+            Features f = new Features();
+            JSONObject auto = new JSONObject(), manual = new JSONObject();
             try {
-                JSONObject root = new JSONObject(forAiStr);
-                String aiCat = root.optString("category", "");
-                if (!aiCat.isEmpty()) category = category + " " + aiCat;
-
-                String aiStyle = root.optString("style", "");
-                if (!aiStyle.isEmpty()) style = aiStyle;
-
-                String aiColor = root.optString("color", root.optString("primary_color", ""));
-                if (!aiColor.isEmpty()) color = aiColor;
-
-                String aiMat = root.optString("material", "");
-                if (!aiMat.isEmpty()) material = aiMat;
-
-                JSONArray aiTags = root.optJSONArray("tags");
-                if (aiTags != null) {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < aiTags.length(); i++) {
-                        sb.append(aiTags.optString(i)).append(" ");
-                    }
-                    tags = sb.toString().trim();
-                }
-
-                // Hỗ trợ cả các tên key vector phổ biến
-                JSONArray imgArr = root.optJSONArray("image_vector");
-                if (imgArr == null) imgArr = root.optJSONArray("imageVector");
-                if (imgArr == null) imgArr = root.optJSONArray("embedding");
-                imageVector = toDoubleArray(imgArr);
-
-                JSONArray txtArr = root.optJSONArray("text_vector");
-                if (txtArr == null) txtArr = root.optJSONArray("textVector");
-                textVector = toDoubleArray(txtArr);
-
+                // forAI = { item: { auto: {embedding, category, sub_category, primary_color},
+                //                  manual: {gender, style, material, tags} } }
+                JSONObject json = new JSONObject(raw);
+                JSONObject item = json.optJSONObject("item");
+                if (item == null) item = json;
+                auto = item.optJSONObject("auto") != null ? item.optJSONObject("auto") : item;
+                manual = item.optJSONObject("manual") != null ? item.optJSONObject("manual") : item;
             } catch (Exception ignored) {
             }
+
+            String category = (auto.optString("category") + " " + auto.optString("sub_category")).trim();
+            f.put("category", category.isEmpty() && p != null ? p.category : category);
+            f.put("style", first(manual.optString("style"), p != null ? p.style : ""));
+            f.put("gender", manual.optString("gender"));
+            f.put("color", first(auto.optString("primary_color", auto.optString("color")), p != null ? p.color : ""));
+            f.put("material", first(manual.optString("material"), p != null ? p.material : ""));
+            JSONArray tags = manual.optJSONArray("tags");
+            if (tags != null) for (int i = 0; i < tags.length(); i++) f.put("tags", tags.optString(i));
+            else if (p != null && p.tags != null) for (String t : p.tags) f.put("tags", t);
+
+            if (p != null) f.allText.addAll(Arrays.asList(normalize(p.name).split(" ")));
+
+            JSONArray vec = auto.optJSONArray("embedding");
+            if (vec == null) vec = auto.optJSONArray("image_vector");
+            if (vec != null && vec.length() > 0) {
+                f.embedding = new double[vec.length()];
+                for (int i = 0; i < vec.length(); i++) f.embedding[i] = vec.optDouble(i, 0);
+            }
+            return f;
         }
 
-        return new FeatureData(category, style, color, material, tags, imageVector, textVector);
-    }
-
-    private static double[] toDoubleArray(JSONArray arr) {
-        if (arr == null || arr.length() == 0) return null;
-        double[] res = new double[arr.length()];
-        for (int i = 0; i < arr.length(); i++) {
-            res[i] = arr.optDouble(i, 0.0);
+        private void put(String field, String value) {
+            String v = normalize(value);
+            if (v.isEmpty()) return;
+            fields.computeIfAbsent(field, k -> new ArrayList<>()).add(v);
+            allText.addAll(Arrays.asList(v.split(" ")));
         }
-        return res;
-    }
 
-    private static Double cosineSimilarity(double[] v1, double[] v2) {
-        if (v1 == null || v2 == null || v1.length == 0 || v1.length != v2.length) {
-            return null;
-        }
-        double dot = 0.0, norm1 = 0.0, norm2 = 0.0;
-        for (int i = 0; i < v1.length; i++) {
-            dot += v1[i] * v2[i];
-            norm1 += v1[i] * v1[i];
-            norm2 += v2[i] * v2[i];
-        }
-        if (norm1 == 0.0 || norm2 == 0.0) return null;
-        return dot / (Math.sqrt(norm1) * Math.sqrt(norm2));
-    }
-
-    private static double textSimilarity(String left, String right) {
-        String normL = normalize(left);
-        String normR = normalize(right);
-        if (normL.isEmpty() || normR.isEmpty()) return 0.0;
-        if (normL.equals(normR)) return 1.0;
-
-        Set<String> setL = new HashSet<>(Arrays.asList(normL.split(" ")));
-        Set<String> setR = new HashSet<>(Arrays.asList(normR.split(" ")));
-        Set<String> intersection = new HashSet<>(setL);
-        intersection.retainAll(setR);
-        if (intersection.isEmpty()) return 0.0;
-
-        Set<String> union = new HashSet<>(setL);
-        union.addAll(setR);
-        return (double) intersection.size() / union.size();
-    }
-
-    private static String normalize(String input) {
-        if (input == null || input.trim().isEmpty()) return "";
-        String noAccent = Normalizer.normalize(input.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD);
-        return NON_ASCII.matcher(DIACRITICS.matcher(noAccent).replaceAll("").toLowerCase(Locale.ROOT))
-                .replaceAll(" ")
-                .trim();
-    }
-
-    private static final class FeatureData {
-        final String category, style, color, material, tags;
-        final double[] imageVector, textVector;
-
-        FeatureData(String category, String style, String color, String material, String tags,
-                    double[] imageVector, double[] textVector) {
-            this.category = category;
-            this.style = style;
-            this.color = color;
-            this.material = material;
-            this.tags = tags;
-            this.imageVector = imageVector;
-            this.textVector = textVector;
+        private static String first(String a, String b) {
+            return a != null && !a.trim().isEmpty() ? a : (b == null ? "" : b);
         }
     }
 }

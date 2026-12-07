@@ -94,7 +94,10 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
         return value.get();
     }
     private Object raw(String method, String path, JSONObject body) throws Exception {
-        return request(cb -> api.requestStrict(method, path, null, body, data -> data, cb));
+        return request(cb -> {
+            if ("GET".equals(method)) api.get(path, null, data -> data, cb);
+            else api.post(path, body, data -> data, cb);
+        });
     }
     private JSONObject object(String method, String path, JSONObject body) throws Exception {
         return (JSONObject) raw(method, path, body);
@@ -281,8 +284,7 @@ public final class MinhFeaturesIntegrationTest extends Instrumentation {
                 filters.put("keyword", marker); filters.put("categoryIds", String.valueOf(categoryId));
                 filters.put("paginationType", "cursor");
                 filters.put("size", "1");
-                JSONObject first = this.<JSONObject>request(cb -> api.requestStrict("GET", "/products/search", filters,
-                        null, data -> (JSONObject) data, cb));
+                JSONObject first = this.<JSONObject>request(cb -> api.get("/products/search", filters, data -> (JSONObject) data, cb));
                 check(first.getJSONArray("items").length() == 1 && first.getBoolean("hasNext")
                         && !first.getString("nextCursor").isEmpty(), "First page metadata missing");
                 List<Long> ids = this.<List<Long>>request(cb -> api.getAllPages("/products/search", filters, data -> {

@@ -11,7 +11,7 @@
         android:id="@+id/headerBar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#EB6A1B"
+        android:background="#FFFFFF"
         android:paddingHorizontal="16dp">
 
         <TextView
@@ -20,10 +20,15 @@
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
             android:text="Trạng thái đơn hàng"
-            android:textColor="#FFFFFF"
+            android:textColor="#202124"
             android:textSize="18sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
     </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#ECEEF1" />
 
     <!-- CONTENT: RecyclerView Danh sách đơn hàng -->
     <FrameLayout

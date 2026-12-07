@@ -25,7 +25,7 @@ public final class ProductGridAdapter extends RecyclerView.Adapter<ProductGridAd
     }
     @NonNull public Holder onCreateViewHolder(@NonNull ViewGroup p,int type) {
         FrameLayout f=new FrameLayout(p.getContext());
-        int gap=ShopViews.dp(p.getContext(),5);
+        int gap=ShopViews.dp(p.getContext(),6); // đủ chỗ cho bóng card
         f.setPadding(gap,gap,gap,gap);
         f.setLayoutParams(new RecyclerView.LayoutParams(-1,-2));
         return new Holder(f);

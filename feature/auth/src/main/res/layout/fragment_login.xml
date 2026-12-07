@@ -140,6 +140,7 @@
 
         <!-- c) NÚT ĐĂNG NHẬP (Cách ô mật khẩu 28dp, bo tròn viên thuốc, gradient ngang, elevation 8dp) -->
         <androidx.appcompat.widget.AppCompatButton
+            android:textAllCaps="false"
             android:id="@+id/btnLogin"
             android:layout_width="0dp"
             android:layout_height="@dimen/button_height"
@@ -149,7 +150,7 @@
             android:background="@drawable/bg_button_login"
             app:backgroundTint="@null"
             android:elevation="8dp"
-            android:letterSpacing="0.2"
+            android:letterSpacing="0.01"
             android:text="@string/btn_login"
             android:textColor="@color/white"
             android:textSize="@dimen/text_size_button"

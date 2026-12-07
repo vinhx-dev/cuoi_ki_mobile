@@ -9,7 +9,7 @@
             <Space android:layout_width="1dp" android:layout_height="10dp"/>
             <TextView android:id="@+id/itemPrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textAppearance="@style/Admin.Heading" android:textSize="17sp"/>
             <Space android:layout_width="1dp" android:layout_height="9dp"/>
-            <TextView android:id="@+id/itemStock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:fontFamily="sans-serif-medium"/>
+            <TextView android:id="@+id/itemStock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:fontFamily="sans-serif-medium"/>
         </LinearLayout>
         <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/admin_ic_chevron" app:tint="@color/admin_nav_inactive" android:contentDescription="@null" android:layout_marginStart="6dp"/>
     </LinearLayout>

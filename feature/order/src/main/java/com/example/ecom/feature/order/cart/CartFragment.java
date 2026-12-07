@@ -18,6 +18,7 @@ import com.example.ecom.core.data.UserActivityTracker;
 import com.example.ecom.core.api.ApiCallback;
 import com.example.ecom.core.api.ApiClient;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import com.example.ecom.core.navigation.AppRouter;
 import com.example.ecom.core.ui.base.BaseFragment;
@@ -93,30 +94,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
         if (busy) return;
         busy = true;
         View view = requireView();
-        api.requestStrict(method, path, null, body, data -> {
-            List<LocalCart.CartItem> items = new ArrayList<>();
-            if (data == null) return items;
-            JSONArray rows = ((JSONObject) data).getJSONArray("items");
-            for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.getJSONObject(i);
-                int productId = row.optInt("productId", row.optInt("id"));
-                String name = row.optString("name", row.optString("productName", "Sản phẩm"));
-                long price = row.optLong("unitPrice", row.optLong("price", 0));
-                
-                String img = row.isNull("image") ? row.optString("imageUrl", row.optString("productImage", "")) : row.optString("image", "");
-                if (img.isEmpty() && row.has("product") && !row.isNull("product")) {
-                    JSONObject pObj = row.optJSONObject("product");
-                    if (pObj != null) {
-                        img = pObj.isNull("image") ? pObj.optString("imageUrl", "") : pObj.optString("image", "");
-                    }
-                }
-
-                ShopProduct product = new ShopProduct(productId, name, price, 0, "", "", img);
-                items.add(new LocalCart.CartItem(productId, row.isNull("size") ? "" : row.getString("size"),
-                        Long.toString(row.getLong("id")), product, row.getInt("quantity")));
-            }
-            return items;
-        }, new ApiCallback<List<LocalCart.CartItem>>() {
+        ApiCallback<List<LocalCart.CartItem>> done = new ApiCallback<List<LocalCart.CartItem>>() {
             @Override public void onSuccess(List<LocalCart.CartItem> items) {
                 busy = false;
                 if (getView() == null) return;
@@ -138,7 +116,34 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
                 if (getView() == view) toast(message);
                 else if (getView() != null) loadCartItems();
             }
-        });
+        };
+        if ("GET".equals(method)) api.get(path, null, this::parseCart, done);
+        else api.post(path, body, this::parseCart, done);
+    }
+
+    private List<LocalCart.CartItem> parseCart(Object data) throws JSONException {
+        List<LocalCart.CartItem> items = new ArrayList<>();
+        if (data == null) return items;
+        JSONArray rows = ((JSONObject) data).getJSONArray("items");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            int productId = row.optInt("productId", row.optInt("id"));
+            String name = row.optString("name", row.optString("productName", "Sản phẩm"));
+            long price = row.optLong("unitPrice", row.optLong("price", 0));
+            
+            String img = row.isNull("image") ? row.optString("imageUrl", row.optString("productImage", "")) : row.optString("image", "");
+            if (img.isEmpty() && row.has("product") && !row.isNull("product")) {
+                JSONObject pObj = row.optJSONObject("product");
+                if (pObj != null) {
+                    img = pObj.isNull("image") ? pObj.optString("imageUrl", "") : pObj.optString("image", "");
+                }
+            }
+
+            ShopProduct product = new ShopProduct(productId, name, price, 0, "", "", img);
+            items.add(new LocalCart.CartItem(productId, row.isNull("size") ? "" : row.getString("size"),
+                    Long.toString(row.getLong("id")), product, row.getInt("quantity")));
+        }
+        return items;
     }
 
     private void showDropdownMenu(View anchor) {
@@ -258,7 +263,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
             return;
         }
         busy = true;
-        api.requestStrict("POST", "/cart/items/" + ids.get(index) + "/delete", null, null, null,
+        api.post("/cart/items/" + ids.get(index) + "/delete", null, null,
                 new ApiCallback<Void>() {
                     @Override public void onSuccess(Void ignored) {
                         removeSelected(ids, index + 1, view);
@@ -293,7 +298,7 @@ public class CartFragment extends BaseFragment implements CartAdapter.Listener {
                     if (ids.length() == 0) return;
                     busy = true;
                     View view = requireView();
-                    api.requestStrict("POST", "/orders/checkout", null,
+                    api.post("/orders/checkout",
                             ApiClient.json("cartItemIds", ids), data -> ((JSONArray) data).length(),
                             new ApiCallback<Integer>() {
                                 @Override public void onSuccess(Integer count) {

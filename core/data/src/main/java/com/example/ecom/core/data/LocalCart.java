@@ -34,7 +34,9 @@ public final class LocalCart {
     }
 
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("customer_cart_" + new SessionManager(c).getUserName(), Context.MODE_PRIVATE);
+        User owner = new TokenManager(c).getUser();
+        String name = owner == null || owner.fullName == null ? "" : owner.fullName;
+        return c.getSharedPreferences("customer_cart_" + name, Context.MODE_PRIVATE);
     }
 
     public static synchronized int quantity(Context c, int id) {
@@ -48,7 +50,9 @@ public final class LocalCart {
     }
 
     public static synchronized boolean add(Context c, ShopProduct p, String size, int qty) {
-        if (qty < 1 || !Arrays.asList("S", "M", "L", "XL").contains(size) || quantity(c, p.id) + qty > p.stock) {
+        // Size tự do do admin nhập: chỉ cần thuộc danh sách size của chính sản phẩm (không có size thì bỏ qua)
+        boolean validSize = p.sizes.isEmpty() || p.sizes.contains(size);
+        if (qty < 1 || !validSize || quantity(c, p.id) + qty > p.stock) {
             return false;
         }
         SharedPreferences sp = prefs(c);

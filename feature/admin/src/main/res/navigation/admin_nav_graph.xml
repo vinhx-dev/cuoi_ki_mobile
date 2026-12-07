@@ -26,6 +26,8 @@
 
     <fragment android:id="@id/adminRevenueFragment" android:name="com.example.ecom.feature.admin.fragments.AdminRevenueFragment" android:label="@string/admin_title_revenue" />
 
+    <fragment android:id="@id/adminCategoriesFragment" android:name="com.example.ecom.feature.admin.fragments.AdminCategoriesFragment" android:label="@string/admin_title_categories" />
+
     <fragment android:id="@id/adminSettingsFragment" android:name="com.example.ecom.feature.admin.fragments.AdminSettingsFragment" android:label="@string/admin_title_settings" />
 
     <fragment android:id="@id/adminProductDetailFragment" android:name="com.example.ecom.feature.admin.fragments.AdminProductDetailFragment" android:label="@string/admin_title_product_detail">

@@ -3,6 +3,7 @@ package com.example.ecom.feature.order.list;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -10,7 +11,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.ecom.core.ui.format.Formatter;
 import com.example.ecom.feature.order.R;
+import com.example.ecom.core.ui.shop.ProductImages;
 import com.example.ecom.feature.order.data.Order;
+import com.example.ecom.feature.order.data.OrderItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,7 +62,10 @@ public class OrderAdapter extends RecyclerView.Adapter<OrderAdapter.VH> {
                 name += " (+ " + (o.items.size() - 1) + " sản phẩm khác)";
             }
             h.productName.setText(name);
+            OrderItem first = o.items.get(0);
+            ProductImages.load(h.image, first.productId, first.image, R.drawable.ic_placeholder_clothing);
         } else {
+            h.image.setImageResource(R.drawable.ic_placeholder_clothing);
             h.productName.setText("Đơn hàng #" + o.id);
         }
 
@@ -111,9 +117,11 @@ public class OrderAdapter extends RecyclerView.Adapter<OrderAdapter.VH> {
     static class VH extends RecyclerView.ViewHolder {
         final TextView productName, productPrice, statusName;
         final View statusDot, btnCancel;
+        final ImageView image;
 
         VH(View v) {
             super(v);
+            image = v.findViewById(R.id.imgProduct);
             productName = v.findViewById(R.id.textProductName);
             productPrice = v.findViewById(R.id.textProductPrice);
             statusName = v.findViewById(R.id.textStatusName);

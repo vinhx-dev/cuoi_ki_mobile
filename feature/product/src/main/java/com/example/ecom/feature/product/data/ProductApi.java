@@ -18,7 +18,7 @@ public class ProductApi {
 
     /** GET /products/details/{id} */
     public void getProduct(int id, ApiCallback<Product> cb) {
-        api.requestStrict("GET", "/products/details/" + id, null, null, data -> Product.fromJson((JSONObject) data), cb);
+        api.get("/products/details/" + id, null, data -> Product.fromJson((JSONObject) data), cb);
     }
 
     /** POST /orders: đặt nhanh 1 sản phẩm, trả về id đơn mới. Địa chỉ rỗng -> backend dùng địa chỉ mặc định. */
@@ -27,7 +27,7 @@ public class ProductApi {
     }
 
     public void createOrder(int productId, int quantity, String size, ApiCallback<Integer> cb) {
-        api.requestStrict("POST", "/orders", null,
+        api.post("/orders",
                 ApiClient.json("productId", productId, "quantity", quantity, "size", size),
                 data -> ((JSONObject) data).getInt("id"), cb);
     }

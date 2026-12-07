@@ -74,9 +74,24 @@
                             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputSoldCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:textSize="14sp" android:textColor="@color/admin_text" android:maxLength="10"/>
                         </com.google.android.material.textfield.TextInputLayout>
                         <Space android:layout_width="1dp" android:layout_height="16dp"/>
-                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputForAiLayout" style="@style/Admin.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/admin_for_ai">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputForAi" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textMultiLine" android:textSize="14sp" android:textColor="@color/admin_text" android:minLines="3" android:gravity="top"/>
+                        <!-- Thông tin cho AI gợi ý (for_ai.item.manual): admin tự nhập, mỗi trường 1 ô -->
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/Admin.Heading" android:textSize="15sp" android:text="@string/admin_ai_manual_title"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textAppearance="@style/Admin.Body" android:text="@string/admin_ai_manual_hint"/>
+                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputGenderLayout" style="@style/Admin.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="@string/admin_ai_gender">
+                            <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:textSize="14sp" android:textColor="@color/admin_text" android:maxLength="50"/>
                         </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputStyleLayout" style="@style/Admin.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="@string/admin_ai_style">
+                            <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:textSize="14sp" android:textColor="@color/admin_text" android:maxLength="100"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputMaterialLayout" style="@style/Admin.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="@string/admin_ai_material">
+                            <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:textSize="14sp" android:textColor="@color/admin_text" android:maxLength="100"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/inputTagsLayout" style="@style/Admin.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="@string/admin_ai_tags">
+                            <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:textSize="14sp" android:textColor="@color/admin_text" android:maxLength="300"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <!-- Phần AI tự xử lý từ ảnh (for_ai.item.auto): chỉ xem -->
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:textAppearance="@style/Admin.Heading" android:textSize="15sp" android:text="@string/admin_ai_auto_title"/>
+                        <TextView android:id="@+id/textAiAuto" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textAppearance="@style/Admin.Body" android:lineSpacingExtra="4dp"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>

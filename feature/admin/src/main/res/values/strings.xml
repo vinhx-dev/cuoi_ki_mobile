@@ -89,7 +89,7 @@
     <string name="admin_order_line_info">Size %1$s · %2$s · SL %3$d</string>
     <string name="admin_order_confirm">Xác nhận đơn hàng</string>
     <string name="admin_order_process">Bắt đầu xử lý</string>
-    <string name="admin_order_ship">Bàn giao vận chuyển</string>
+    <string name="admin_order_ship">Giao hàng</string>
     <string name="admin_order_complete">Đánh dấu đã giao</string>
     <string name="admin_order_cancel">Hủy đơn hàng</string>
     <string name="admin_cancel_order_title">Hủy đơn hàng này?</string>

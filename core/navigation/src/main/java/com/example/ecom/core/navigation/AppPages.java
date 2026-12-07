@@ -34,8 +34,15 @@ public final class AppPages {
     public static final String OTP = "otp?email={email}&sent={sent}";
     public static final String HOME = "home?query={query}";
     public static final String PRODUCT_LIST = "products?category={category}";
+    /** Trang kết quả tìm kiếm: không có danh mục, chỉ danh sách sản phẩm khớp từ khoá. */
+    public static final String SEARCH = "search?query={query}";
+    /** Tìm kiếm bằng ảnh (camera / tải ảnh lên) và trang kết quả theo danh sách id. */
+    public static final String IMAGE_SEARCH = "image-search";
+    public static final String IMAGE_RESULTS = "image-results?ids={ids}";
+    public static final String ARG_IDS = "ids";
     public static final String ORDERS = "orders";
     public static final String PROFILE = "profile";
+    public static final String PURCHASE_HISTORY = "purchase-history";
     public static final String PRODUCT_DETAIL = "product/{productId}";
     public static final String VIRTUAL_TRY_ON = "virtual-try-on/{productId}";
     public static final String ORDER_DETAIL = "order/{orderId}";
@@ -67,8 +74,15 @@ public final class AppPages {
         r.page(HOME,            FEATURE + "home.HomeFragment",                  LayoutType.MAIN,   LOGIN_REQUIRED)
                 .stringArg(ARG_QUERY, "");
         r.page(PRODUCT_LIST, FEATURE + "home.HomeFragment", LayoutType.MAIN, LOGIN_REQUIRED).stringArg("category", "");
+        r.page(SEARCH,          FEATURE + "home.HomeFragment",                  LayoutType.MAIN,   LOGIN_REQUIRED)
+                .stringArg(ARG_QUERY, "");
+        r.page(IMAGE_SEARCH,    FEATURE + "product.search.ImageSearchFragment", LayoutType.BACK,   LOGIN_REQUIRED)
+                .title("Tìm kiếm bằng ảnh");
+        r.page(IMAGE_RESULTS,   FEATURE + "home.HomeFragment",                  LayoutType.MAIN,   LOGIN_REQUIRED)
+                .stringArg(ARG_IDS, "");
         r.page(ORDERS,          FEATURE + "order.list.OrdersFragment",          LayoutType.NONE,   LOGIN_REQUIRED);
         r.page(PROFILE,         FEATURE + "profile.ProfileFragment",            LayoutType.NONE,   LOGIN_REQUIRED);
+        r.page(PURCHASE_HISTORY, FEATURE + "profile.history.PurchaseHistoryFragment", LayoutType.NONE, LOGIN_REQUIRED);
 
         // ----- Trang chi tiết -----
         r.page(PRODUCT_DETAIL,  FEATURE + "product.ProductDetailFragment",      LayoutType.DETAIL, LOGIN_REQUIRED)
@@ -77,7 +91,8 @@ public final class AppPages {
                 .intArg(ARG_PRODUCT_ID)
                 .stringArg(ARG_PRODUCT_NAME, "")
                 .stringArg(ARG_PRODUCT_IMAGE, "");
-        r.page(ORDER_DETAIL,    FEATURE + "order.detail.OrderDetailFragment",   LayoutType.DETAIL, LOGIN_REQUIRED)
+        r.page(ORDER_DETAIL,    FEATURE + "order.detail.OrderDetailFragment",   LayoutType.BACK,   LOGIN_REQUIRED)
+                .title("Chi tiết đơn hàng")
                 .intArg(ARG_ORDER_ID);
         r.page(CART,            FEATURE + "order.cart.CartFragment",            LayoutType.NONE,   LOGIN_REQUIRED);
 

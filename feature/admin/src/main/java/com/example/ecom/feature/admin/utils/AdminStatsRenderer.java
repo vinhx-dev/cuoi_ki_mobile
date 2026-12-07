@@ -104,4 +104,26 @@ public final class AdminStatsRenderer {
             }
         }
     }
+    /** Sản phẩm sắp hết hàng: tên + badge số lượng còn lại; bấm vào để mở chi tiết sản phẩm. */
+    public static void lowStock(LinearLayout parent,JSONArray data,java.util.function.LongConsumer open) {
+        parent.removeAllViews(); Context c=parent.getContext();
+        if(data.length()==0) { empty(parent,R.string.admin_low_stock_empty); return; }
+        for(int i=0;i<data.length();i++) {
+            JSONObject product=data.optJSONObject(i); if(product==null) continue;
+            divider(parent);
+            LinearLayout row=new LinearLayout(c); row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(dp(c,40));
+            TextView name=text(c,product.optString("name"),14,R.color.admin_text,true);
+            name.setPadding(0,0,dp(c,12),0);
+            row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            int quantity=product.optInt("quantity");
+            TextView stock=text(c,"",11,R.color.admin_text,true);
+            AdminUi.badge(stock,c.getString(quantity==0?R.string.admin_stock_empty:R.string.admin_stock_remaining,quantity),
+                quantity==0?R.color.admin_danger:R.color.admin_warning,quantity==0?R.color.admin_danger_light:R.color.admin_warning_light);
+            row.addView(stock);
+            long id=product.optLong("id");
+            row.setOnClickListener(v -> open.accept(id));
+            parent.addView(row);
+        }
+    }
 }

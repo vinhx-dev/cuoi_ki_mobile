@@ -42,6 +42,9 @@ public final class CatalogRepository {
                 j.optString("sizeGuide", j.optString("huongDanChonSize", "")),
                 tagList
         );
+        p.soldCount = j.optInt("soldCount", 0);
+        p.categoryId = j.isNull("categoryId") ? 0 : j.optLong("categoryId", 0);
+        if (p.categoryId == 0 && raw instanceof JSONObject) p.categoryId = ((JSONObject) raw).optLong("id", 0);
         ShopCatalog.cache(p);
 
         Object rawForAi = j.opt("forAI");
@@ -66,12 +69,8 @@ public final class CatalogRepository {
         return result;
     }
 
-    public void list(String query, ApiCallback<List<ShopProduct>> cb) {
-        list(query, null, cb);
-    }
-
     public void categories(ApiCallback<Map<String, Long>> cb) {
-        api.requestStrict("GET", "/categories", null, null, data -> {
+        api.get("/categories", null, data -> {
             Map<String, Long> categories = new LinkedHashMap<>();
             JSONArray array = (JSONArray) data;
             for (int i = 0; i < array.length(); i++) {
@@ -82,16 +81,32 @@ public final class CatalogRepository {
         }, cb);
     }
 
-    public void list(String query, Long categoryId, ApiCallback<List<ShopProduct>> cb) {
+    /** Một trang kết quả của /products/search (phân trang cursor). nextCursor = null là trang cuối. */
+    public static final class SearchPage {
+        public final List<ShopProduct> items;
+        public final String nextCursor;
+        SearchPage(List<ShopProduct> items, String nextCursor) { this.items = items; this.nextCursor = nextCursor; }
+    }
+
+    /**
+     * Tải từng trang (cuộn tới cuối mới tải trang sau):
+     * GET /products/search?keyword=..&categoryIds=..&paginationType=cursor&size=..[&cursor=..]
+     */
+    public void searchPage(String query, Long categoryId, String cursor, int size, ApiCallback<SearchPage> cb) {
         Map<String, String> params = new HashMap<>();
         if (query != null && !query.trim().isEmpty()) params.put("keyword", query.trim());
         if (categoryId != null) params.put("categoryIds", categoryId.toString());
-        String path = "/products/search";
-        api.getAllPages(path, params, data -> {
-            JSONArray a = (JSONArray) data;
-            List<ShopProduct> r = new ArrayList<>();
-            for (int i = 0; i < a.length(); i++) r.add(parse(a.getJSONObject(i)));
-            return r;
+        params.put("paginationType", "cursor");
+        params.put("size", String.valueOf(size));
+        if (cursor != null) params.put("cursor", cursor);
+        api.get("/products/search", params, data -> {
+            JSONObject page = (JSONObject) data;
+            JSONArray rows = page.getJSONArray("items");
+            List<ShopProduct> items = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) items.add(parse(rows.getJSONObject(i)));
+            String next = page.optBoolean("hasNext") ? page.optString("nextCursor", null) : null;
+            if (next != null && (next.isEmpty() || next.equals(cursor))) next = null;
+            return new SearchPage(items, next);
         }, cb);
     }
 
@@ -102,19 +117,18 @@ public final class CatalogRepository {
             else cb.onError("Không tìm thấy sản phẩm", 404);
             return;
         }
-        api.requestStrict("GET", "/products/details/" + id, null, null, data -> parse((JSONObject) data), cb);
+        api.get("/products/details/" + id, null, data -> parse((JSONObject) data), cb);
     }
 
-    public void syncUserActivities(long userId, String activitiesJsonArray, ApiCallback<Void> cb) {
-        try {
-            JSONObject body = new JSONObject();
-            body.put("userId", userId);
-            body.put("activities", new JSONArray(activitiesJsonArray));
+    /** Hành vi mua sắm đã lưu trên server cho AI gợi ý (GET /users/me/for-ai). */
+    public void routine(ApiCallback<JSONArray> cb) {
+        api.get("/users/me/for-ai", null, Json::array, cb);
+    }
 
-            // Đổi "/users/" + userId + "/activities" và key JSON ở trên theo đúng format Vĩnh gửi
-            api.requestStrict("POST", "/users/" + userId + "/activities", null, body, data -> null, cb);
-        } catch (JSONException e) {
-            if (cb != null) cb.onError("Lỗi định dạng JSON hoạt động", 400);
-        }
+    /** Lưu 10 hoạt động gần nhất lên server (POST /users/me/for-ai, ghi đè toàn bộ). */
+    public void saveRoutine(JSONArray routine, ApiCallback<JSONArray> cb) {
+        JSONObject body = new JSONObject();
+        try { body.put("routine", routine); } catch (JSONException ignored) { }
+        api.post("/users/me/for-ai", body, Json::array, cb);
     }
 }

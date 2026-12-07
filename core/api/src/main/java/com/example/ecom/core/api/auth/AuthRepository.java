@@ -38,7 +38,7 @@ public final class AuthRepository {
  public void resend(String email,ApiCallback<Object> cb) {run(network.service.resend(body("email",email)),200,cb);}
  public void me(ApiCallback<User> cb) {run(network.service.me(),200,false,new ApiCallback<User>() {
   public void onSuccess(User u) {if(u==null){cb.onError("Thiếu thông tin tài khoản",-1);return;}network.tokens.saveUser(u);cb.onSuccess(u);}
-  public void onError(String m,int s) {if(s==401||s==404)network.tokens.clear();cb.onError(m,s);}
+  public void onError(String m,int s) {if(s==404)network.tokens.clear();cb.onError(m,s);} // 401 đã được AuthInterceptor xử lý
  });}
  public void logout(ApiCallback<Object> cb) {
   String refresh=network.tokens.getRefreshToken();

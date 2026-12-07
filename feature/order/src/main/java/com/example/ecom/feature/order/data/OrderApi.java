@@ -26,11 +26,11 @@ public class OrderApi {
 
     /** GET /orders/{id} */
     public void getOrder(int id, ApiCallback<Order> cb) {
-        api.requestStrict("GET", "/orders/" + id, null, null, data -> Order.fromJson((JSONObject) data), cb);
+        api.get("/orders/" + id, null, data -> Order.fromJson((JSONObject) data), cb);
     }
 
     public void cancelOrder(int id, ApiCallback<Order> cb) {
-        api.requestStrict("POST", "/orders/" + id + "/cancel", null, null,
+        api.post("/orders/" + id + "/cancel", null,
                 data -> Order.fromJson((JSONObject) data), cb);
     }
 }

@@ -32,6 +32,22 @@ public class FilePart {
         this.data = data;
     }
 
+    /** Chuỗi có phải ảnh dạng data URL ("data:image/png;base64,....") không. */
+    public static boolean isDataUrl(String value) {
+        return value != null && value.startsWith("data:image/") && value.indexOf(';') > 0 && value.indexOf(',') > 0;
+    }
+
+    /**
+     * Ảnh data URL (vd. ảnh admin vừa chọn đã nén) -> file gửi multipart.
+     * @param baseName tên file không đuôi, đuôi .png/.jpg tự thêm theo mime
+     */
+    public static FilePart fromDataUrl(String field, String baseName, String dataUrl) {
+        if (!isDataUrl(dataUrl)) throw new IllegalArgumentException("Ảnh không hợp lệ");
+        String mime = dataUrl.substring(5, dataUrl.indexOf(';'));
+        byte[] bytes = android.util.Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), android.util.Base64.DEFAULT);
+        return new FilePart(field, baseName + ("image/png".equals(mime) ? ".png" : ".jpg"), mime, bytes);
+    }
+
     /** Đọc file từ Uri (ảnh chọn từ thư viện / camera). Nên gọi ngoài main thread nếu file lớn. */
     public static FilePart fromUri(Context context, String field, Uri uri) throws IOException {
         ContentResolver resolver = context.getContentResolver();

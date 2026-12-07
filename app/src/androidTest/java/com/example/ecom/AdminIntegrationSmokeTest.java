@@ -322,8 +322,11 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
     }
 
     private JSONObject raw(String method,String path,JSONObject body) throws Exception {
-        return this.<JSONObject>request(cb -> com.example.ecom.core.api.ApiClient.getInstance(getTargetContext())
-            .requestStrict(method,path,null,body,data -> (JSONObject)data,cb));
+        com.example.ecom.core.api.ApiClient api=com.example.ecom.core.api.ApiClient.getInstance(getTargetContext());
+        return this.<JSONObject>request(cb -> {
+            if("GET".equals(method)) api.get(path,null,data -> (JSONObject)data,cb);
+            else api.post(path,body,data -> (JSONObject)data,cb);
+        });
     }
 
     private void rememberUploadedImage(String image) throws java.io.IOException {
@@ -354,7 +357,7 @@ public final class AdminIntegrationSmokeTest extends Instrumentation {
             check(raw("POST",categoryPath,edit.put("image","")).isNull("image"),"Category image was not cleared");
             check(image.equals(raw("POST",categoryPath,edit.put("image",image)).getString("image")),"Category image URL not restored");
             JSONArray categories=this.<JSONArray>request(cb -> com.example.ecom.core.api.ApiClient.getInstance(getTargetContext())
-                .requestStrict("GET","/categories",null,null,data -> (JSONArray)data,cb));
+                .get("/categories",null,data -> (JSONArray)data,cb));
             boolean found=false;
             for(int i=0;i<categories.length();i++) {
                 JSONObject value=categories.getJSONObject(i);

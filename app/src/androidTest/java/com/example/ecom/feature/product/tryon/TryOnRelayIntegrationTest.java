@@ -141,7 +141,7 @@ public final class TryOnRelayIntegrationTest extends Instrumentation {
             }
             User me = this.<User>request(cb -> new AuthRepository(getTargetContext()).me(cb));
             check(me != null, "Saved login required");
-            List<ShopProduct> products = this.<List<ShopProduct>>request(cb -> new CatalogRepository(getTargetContext()).list("", cb));
+            List<ShopProduct> products = this.<CatalogRepository.SearchPage>request(cb -> new CatalogRepository(getTargetContext()).searchPage("", null, null, 100, cb)).items;
             ShopProduct selected = null;
             for (ShopProduct product : products) {
                 if (product.id > 0 && product.imageUrl != null && !product.imageUrl.isEmpty()) {

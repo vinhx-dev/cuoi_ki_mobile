@@ -47,9 +47,15 @@ public final class PageLayout {
     private int loadingCount = 0;
     private SearchListener searchListener;
     private boolean ignoreSearchChange = false;
-    private final Runnable debouncedSearch = () -> {
-        if (searchListener != null) searchListener.onSearchQuery(currentQuery());
-    };
+    /** Gõ xong (debounce) chỉ cập nhật dropdown gợi ý, không tải lại trang. */
+    private final Runnable debouncedSearch = this::showSuggestions;
+    /** Lớp phủ chế độ tìm kiếm: danh sách gợi ý full chiều rộng + nền mờ phía dưới. */
+    private android.widget.PopupWindow searchOverlay;
+    private android.widget.ListView suggestionList;
+    private boolean searching;
+    private int backVisibilityBefore = View.GONE;
+    /** Thời điểm vừa thoát chế độ tìm kiếm: để cú chạm nút back đó không bị tính là "quay lại trang trước". */
+    private long exitedSearchAt;
 
     public PageLayout(Fragment page, LayoutInflater inflater, ViewGroup container) {
         this.page = page;
@@ -61,19 +67,18 @@ public final class PageLayout {
         View cart = root.findViewById(R.id.headerCart);
         if (cart != null) cart.setOnClickListener(v -> AppRouter.toCart(page));
         View camera = root.findViewById(R.id.iconCamera);
-        if (camera != null) camera.setOnClickListener(v -> android.widget.Toast.makeText(page.requireContext(), "Tìm kiếm bằng ảnh chưa được hỗ trợ", android.widget.Toast.LENGTH_SHORT).show());
+        if (camera != null) camera.setOnClickListener(v -> { exitSearchMode(); AppRouter.toImageSearch(page); });
         View search = root.findViewById(R.id.iconSearch);
-        if (search != null) search.setOnClickListener(v -> {
-            if (searchListener != null) searchListener.onSearchQuery(currentQuery());
-            else if (!currentQuery().isEmpty()) AppRouter.toHomeSearch(page, currentQuery());
-        });
+        if (search != null) search.setOnClickListener(v -> submitSearch());
         setupBack();
+        setupTitle();
         setupSearch();
         setupBottomBar();
     }
 
     public void dispose() {
         if (editSearch != null) editSearch.removeCallbacks(debouncedSearch);
+        if (searchOverlay != null) searchOverlay.dismiss();
         searchListener = null;
     }
 
@@ -98,7 +103,18 @@ public final class PageLayout {
 
     private void setupBack() {
         View back = root.findViewById(R.id.headerBack);
-        if (back != null) back.setOnClickListener(v -> AppRouter.back(page));
+        if (back != null) back.setOnClickListener(v -> {
+            // Đang ở chế độ tìm kiếm: back chỉ thoát chế độ tìm kiếm
+            if (searching) { exitSearchMode(); return; }
+            if (android.os.SystemClock.uptimeMillis() - exitedSearchAt < 600) return;
+            AppRouter.back(page);
+        });
+    }
+
+    private void setupTitle() {
+        android.widget.TextView title = root.findViewById(R.id.headerTitle);
+        Bundle args = page.getArguments();
+        if (title != null && args != null) title.setText(args.getString(RouteTable.ARG_TITLE, ""));
     }
 
     // ---------- Thanh tìm kiếm ----------
@@ -135,7 +151,7 @@ public final class PageLayout {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 btnClear.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
-                if (ignoreSearchChange || searchListener == null) return;
+                if (ignoreSearchChange) return;
 
                 editSearch.removeCallbacks(debouncedSearch);
                 editSearch.postDelayed(debouncedSearch, SEARCH_DEBOUNCE_MS);
@@ -148,17 +164,135 @@ public final class PageLayout {
         // Bấm "Tìm" trên bàn phím: tìm ngay, không chờ
         editSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
-            editSearch.removeCallbacks(debouncedSearch);
-            String query = currentQuery();
-            if (searchListener != null) {
-                searchListener.onSearchQuery(query);
-            } else if (!query.isEmpty()) {
-                AppRouter.toHomeSearch(page, query);
-            }
+            submitSearch();
             return true;
+        });
+        editSearch.setOnFocusChangeListener((v, focused) -> {
+            if (focused) enterSearchMode(); else exitSearchMode();
         });
 
         btnClear.setOnClickListener(v -> editSearch.setText(""));
+    }
+
+    /**
+     * Bấm "Tìm" (bàn phím hoặc icon kính lúp) mà không chọn gợi ý:
+     *   - trang có xử lý tìm kiếm riêng (trang kết quả) -> tìm lại tại chỗ
+     *   - các trang khác -> mở trang kết quả tìm kiếm
+     */
+    private void submitSearch() {
+        editSearch.removeCallbacks(debouncedSearch);
+        String query = currentQuery();
+        if (query.isEmpty()) return;
+        com.example.ecom.core.data.UserActivityTracker.recordSearch(editSearch.getContext(), query); // +2 điểm AI gợi ý
+        hideKeyboard();
+        if (searchListener != null) searchListener.onSearchQuery(query);
+        else AppRouter.toSearch(page, query);
+    }
+
+    private static final int MAX_SUGGESTIONS = 8;
+
+    /**
+     * Bấm vào ô tìm kiếm -> chế độ tìm kiếm riêng:
+     *   header chỉ còn [←][thanh tìm kiếm] (ẩn giỏ hàng), phía dưới là lớp phủ full màn hình:
+     *   danh sách gợi ý full chiều rộng ở trên, phần còn lại là nền mờ che trang (chạm vào để thoát).
+     */
+    private void enterSearchMode() {
+        if (searching || page.getContext() == null) return;
+        searching = true;
+        View back = root.findViewById(R.id.headerBack);
+        View cart = root.findViewById(R.id.headerCart);
+        if (back != null) { backVisibilityBefore = back.getVisibility(); back.setVisibility(View.VISIBLE); }
+        if (cart != null) cart.setVisibility(View.GONE);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            content.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(18f, 18f, android.graphics.Shader.TileMode.CLAMP));
+        }
+        showOverlay();
+        showSuggestions();
+    }
+
+    private void exitSearchMode() {
+        if (!searching) return;
+        searching = false;
+        exitedSearchAt = android.os.SystemClock.uptimeMillis();
+        View back = root.findViewById(R.id.headerBack);
+        View cart = root.findViewById(R.id.headerCart);
+        if (back != null) back.setVisibility(backVisibilityBefore);
+        if (cart != null) cart.setVisibility(View.VISIBLE);
+        if (android.os.Build.VERSION.SDK_INT >= 31) content.setRenderEffect(null);
+        if (searchOverlay != null) searchOverlay.dismiss();
+        if (editSearch.hasFocus()) hideKeyboard();
+    }
+
+    private void showOverlay() {
+        android.content.Context c = page.requireContext();
+        View header = (View) root.findViewById(R.id.layoutSearchBar).getParent();
+        if (searchOverlay == null) {
+            android.widget.LinearLayout box = new android.widget.LinearLayout(c);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            suggestionList = new android.widget.ListView(c);
+            suggestionList.setBackgroundColor(0xFFFFFFFF);
+            suggestionList.setDivider(new android.graphics.drawable.ColorDrawable(0xFFF0F0F0));
+            suggestionList.setDividerHeight(1);
+            box.addView(suggestionList, new android.widget.LinearLayout.LayoutParams(-1, -2));
+            View scrim = new View(c);
+            scrim.setBackgroundColor(0x66000000); // nền tối mờ phủ lên trang
+            scrim.setOnClickListener(v -> exitSearchMode());
+            box.addView(scrim, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
+            searchOverlay = new android.widget.PopupWindow(box, -1, -1, false); // không lấy focus: vẫn gõ tiếp được
+            searchOverlay.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
+            searchOverlay.setOutsideTouchable(false);
+            searchOverlay.setClippingEnabled(true);
+        }
+        int[] loc = new int[2];
+        header.getLocationInWindow(loc);
+        int height = root.getRootView().getHeight() - (loc[1] + header.getHeight());
+        searchOverlay.setHeight(height);
+        if (!searchOverlay.isShowing()) searchOverlay.showAsDropDown(header, 0, 0);
+    }
+
+    /** Danh sách tên sản phẩm gợi ý, lọc trong các sản phẩm app đã tải (không gọi API). */
+    private void showSuggestions() {
+        if (!searching || suggestionList == null || page.getContext() == null) return;
+        String query = currentQuery();
+        java.util.List<com.example.ecom.core.data.ShopProduct> matches = new java.util.ArrayList<>();
+        if (!query.isEmpty()) {
+            String needle = fold(query);
+            for (com.example.ecom.core.data.ShopProduct p : com.example.ecom.core.data.ShopCatalog.real()) {
+                if (p.name != null && fold(p.name).contains(needle)) matches.add(p);
+                if (matches.size() == MAX_SUGGESTIONS) break;
+            }
+        }
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (com.example.ecom.core.data.ShopProduct p : matches) names.add(p.name);
+        suggestionList.setAdapter(new android.widget.ArrayAdapter<String>(page.requireContext(), android.R.layout.simple_list_item_1, names) {
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                android.widget.TextView t = (android.widget.TextView) super.getView(position, convertView, parent);
+                t.setTextSize(15);
+                t.setTextColor(0xFF202124);
+                int pad = (int) (16 * t.getResources().getDisplayMetrics().density);
+                t.setPadding(pad, 0, pad, 0);
+                return t;
+            }
+        });
+        suggestionList.setVisibility(names.isEmpty() ? View.GONE : View.VISIBLE);
+        suggestionList.setOnItemClickListener((parent, v, position, id) -> {
+            int productId = matches.get(position).id;
+            exitSearchMode();
+            AppRouter.toProductDetail(page, productId);
+        });
+    }
+
+    /** Bỏ dấu + chữ thường để "ao thun" khớp "Áo thun". */
+    private static String fold(String s) {
+        String n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return n.replace('đ', 'd').replace('Đ', 'D').toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                editSearch.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(editSearch.getWindowToken(), 0);
+        editSearch.clearFocus();
     }
 
     private String currentQuery() {

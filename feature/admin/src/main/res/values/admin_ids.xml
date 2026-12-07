@@ -10,4 +10,5 @@
     <item name="adminProductFormFragment" type="id" />
     <item name="adminOrderDetailFragment" type="id" />
     <item name="adminUserDetailFragment" type="id" />
+    <item name="adminCategoriesFragment" type="id" />
 </resources>

@@ -11,6 +11,8 @@ public enum LayoutType {
     MAIN,
     /** Header có nút back + tìm kiếm (trang chi tiết). */
     DETAIL,
+    /** Header có nút back + tiêu đề trang, KHÔNG tìm kiếm (trang sau khi thao tác: chi tiết đơn hàng...). */
+    BACK,
     /** Header quản trị: nút back + tiêu đề (trang admin). */
     ADMIN
 }

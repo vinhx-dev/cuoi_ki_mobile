@@ -99,7 +99,6 @@ public final class CustomerUiSmokeTest extends Instrumentation {
             waitForIdleSync();
             runOnMainSync(()-> {
                 nav=((NavHostFragment)activity.getSupportFragmentManager().findFragmentById(R.id.navHostFragment)).getNavController();
-                com.example.ecom.core.api.ApiClient.getInstance(activity).setUnauthorizedListener(null);
                 AppRouter.install(nav,()->true);
                 nav.navigate("home");
             }

@@ -11,7 +11,7 @@
         android:id="@+id/headerBar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#EB6A1B"
+        android:background="@color/primary"
         android:paddingHorizontal="16dp">
 
         <ImageView
@@ -56,7 +56,7 @@
                 android:contentDescription="@null"
                 android:padding="16dp"
                 android:src="@drawable/ic_email"
-                app:tint="#EB6A1B" />
+                app:tint="@color/primary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -81,7 +81,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:textColor="#EB6A1B"
+                android:textColor="@color/primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -121,6 +121,7 @@
 
             <!-- Nút Xác nhận -->
             <androidx.appcompat.widget.AppCompatButton
+            android:textAllCaps="false"
                 android:id="@+id/btnConfirmOtp"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
@@ -142,7 +143,7 @@
                 android:focusable="true"
                 android:padding="8dp"
                 android:text="Gửi lại mã OTP"
-                android:textColor="#EB6A1B"
+                android:textColor="@color/primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 

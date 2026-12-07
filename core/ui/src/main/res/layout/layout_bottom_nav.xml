@@ -27,7 +27,7 @@
         android:background="#FFFFFF"
         app:elevation="8dp"
         app:itemIconTint="@color/bottom_nav_color_selector"
-        app:labelVisibilityMode="unlabeled" app:itemActiveIndicatorStyle="@style/Shop.NavigationIndicator"
+        app:labelVisibilityMode="labeled" app:itemTextColor="@color/bottom_nav_color_selector" app:itemTextAppearanceActive="@style/Shop.NavLabel" app:itemTextAppearanceInactive="@style/Shop.NavLabel" app:itemActiveIndicatorStyle="@style/Shop.NavigationIndicator" app:itemRippleColor="@android:color/transparent"
         app:menu="@menu/main_bottom_bar_menu"
         app:paddingBottomSystemWindowInsets="false" />
 

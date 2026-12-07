@@ -10,14 +10,25 @@ val localProperties = Properties().apply {
         localPropertiesFile.inputStream().use { load(it) }
     }
 }
-// Emulator: 10.0.2.2 points to the host computer. For a USB device run
-// adb reverse tcp:8080 tcp:8080 and set api.baseUrl=http://localhost:8080/api/
-// in local.properties, then rebuild.
+// ===== Các service app gọi TRỰC TIẾP (không đi qua backend) =====
+// Host: emulator dùng 10.0.2.2 (= máy tính). Máy thật cắm USB: chạy
+//   adb reverse tcp:<port> tcp:<port>   rồi đặt host=localhost trong local.properties.
+// Ghi đè từng giá trị trong local.properties nếu cần:
+//   service.host=10.0.2.2
+//   backend.port=8080        imageSearch.port=8082        tryOn.port=8081
+//   (hoặc ghi đè cả URL: api.baseUrl=..., imageSearch.baseUrl=..., tryOn.baseUrl=...)
+val serviceHost: String = localProperties.getProperty("service.host") ?: "10.0.2.2"
+val backendPort: String = localProperties.getProperty("backend.port") ?: "8080"      // Spring backend
+val tryOnPort: String = localProperties.getProperty("tryOn.port") ?: "8081"          // Tạo ảnh (thử đồ) – AI_create_img
+val imageSearchPort: String = localProperties.getProperty("imageSearch.port") ?: "8082" // Tìm kiếm bằng ảnh – AI_search_img
+
 val baseUrl: String = localProperties.getProperty("api.baseUrl")
     ?: localProperties.getProperty("baseUrl")
-    ?: "http://10.0.2.2:8080/api/"
+    ?: "http://$serviceHost:$backendPort/api/"
 val tryOnBaseUrl: String = localProperties.getProperty("tryOn.baseUrl")
-    ?: "http://10.0.2.2:8081/api/"
+    ?: "http://$serviceHost:$tryOnPort/api/"
+val imageSearchBaseUrl: String = localProperties.getProperty("imageSearch.baseUrl")
+    ?: "http://$serviceHost:$imageSearchPort/"
 
 android {
     namespace = "com.example.ecom.core.api"
@@ -27,6 +38,7 @@ android {
         minSdk = 24
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
         buildConfigField("String", "TRY_ON_BASE_URL", "\"$tryOnBaseUrl\"")
+        buildConfigField("String", "IMAGE_SEARCH_BASE_URL", "\"$imageSearchBaseUrl\"")
     }
 
     buildFeatures {

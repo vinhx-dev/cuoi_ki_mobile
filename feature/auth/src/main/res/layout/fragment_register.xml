@@ -234,6 +234,7 @@
 
             <!-- 7. Nút Đăng ký -->
             <androidx.appcompat.widget.AppCompatButton
+            android:textAllCaps="false"
                 android:id="@+id/btnRegisterSubmit"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
@@ -338,6 +339,7 @@
 
             <!-- Nút Xác nhận -->
             <androidx.appcompat.widget.AppCompatButton
+            android:textAllCaps="false"
                 android:id="@+id/btnConfirmOtp"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"

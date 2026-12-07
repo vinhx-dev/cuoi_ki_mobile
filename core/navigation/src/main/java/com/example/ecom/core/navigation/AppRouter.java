@@ -87,6 +87,20 @@ public final class AppRouter {
         navigate(nav(from), "home?query=" + Uri.encode(query), options);
     }
 
+    /** Mở trang kết quả tìm kiếm. ≈ navigate(`/search?query=${query}`) */
+    public static void toSearch(Fragment from, String query) {
+        navigate(nav(from), "search?query=" + Uri.encode(query), fade());
+    }
+
+    public static void toImageSearch(Fragment from) {
+        navigate(nav(from), "image-search", fade());
+    }
+
+    /** ids: id sản phẩm cách nhau dấu phẩy, đã xếp theo độ giống giảm dần. */
+    public static void toImageResults(Fragment from, String ids) {
+        navigate(nav(from), "image-results?ids=" + Uri.encode(ids), fade());
+    }
+
     public static void toProductList(Fragment from, String category) {
         navigate(nav(from), "products?category=" + Uri.encode(category), fade());
     }
@@ -115,6 +129,10 @@ public final class AppRouter {
 
     public static void toOrderDetail(Fragment from, int orderId) {
         navigate(nav(from), "order/" + orderId, fade());
+    }
+
+    public static void toPurchaseHistory(Fragment from) {
+        navigate(nav(from), AppPages.PURCHASE_HISTORY, fade());
     }
 
     public static void toCart(Fragment from) {

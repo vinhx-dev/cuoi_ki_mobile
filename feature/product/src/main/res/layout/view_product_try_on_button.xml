@@ -11,6 +11,6 @@
     android:text="@string/try_on_title"
     android:textAllCaps="false"
     android:textColor="@color/primary"
-    app:backgroundTint="@color/primary_light"
+    android:letterSpacing="0"
     app:cornerRadius="12dp"
     app:strokeColor="@color/primary" />

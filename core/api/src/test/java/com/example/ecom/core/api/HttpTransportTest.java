@@ -22,7 +22,7 @@ public class HttpTransportTest {
             server.enqueue(brokenChunks());
             server.enqueue(new MockResponse().setBody(expected));
             server.start();
-            RawResponse response=transport(server).execute("GET","/products/search",null,null,null);
+            RawResponse response=transport(server).execute("GET","/products/search",null,null);
             assertEquals(200,response.statusCode);
             assertEquals(expected,response.body);
             assertEquals(2,server.getRequestCount());
@@ -37,7 +37,7 @@ public class HttpTransportTest {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(brokenChunks()); server.start();
             try {
-                transport(server).execute("POST","/orders",null,null,null);
+                transport(server).execute("POST","/orders",null,null);
                 fail("Broken response should propagate without submitting the order again");
             } catch (IOException expected) { assertEquals(1,server.getRequestCount()); }
         }
@@ -46,7 +46,7 @@ public class HttpTransportTest {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(brokenChunks()); server.enqueue(brokenChunks()); server.enqueue(brokenChunks()); server.start();
             try {
-                transport(server).execute("GET","/products/details/66",null,null,null);
+                transport(server).execute("GET","/products/details/66",null,null);
                 fail("Repeated broken responses should propagate an error");
             } catch (IOException expected) { assertEquals(3,server.getRequestCount()); }
         }
@@ -55,7 +55,7 @@ public class HttpTransportTest {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(brokenChunks()); server.enqueue(brokenChunks());
             server.enqueue(new MockResponse().setBody("complete response")); server.start();
-            RawResponse response=transport(server).execute("GET","/products/details/37",null,null,null);
+            RawResponse response=transport(server).execute("GET","/products/details/37",null,null);
             assertEquals("complete response",response.body);
             assertEquals(3,server.getRequestCount());
             server.takeRequest();
@@ -70,7 +70,7 @@ public class HttpTransportTest {
             HttpTransport slow=new HttpTransport(new OkHttpClient.Builder().retryOnConnectionFailure(false)
                     .readTimeout(100,java.util.concurrent.TimeUnit.MILLISECONDS).build(),server.url("/api/").toString());
             try {
-                slow.execute("GET","/products/search",null,null,null);
+                slow.execute("GET","/products/search",null,null);
                 fail("Timeout must propagate");
             } catch(java.io.InterruptedIOException expected) { assertEquals(1,server.getRequestCount()); }
         }
@@ -78,7 +78,7 @@ public class HttpTransportTest {
     @Test public void serverErrorIsReturnedWithoutRetry() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(new MockResponse().setResponseCode(503).setBody("server error")); server.start();
-            RawResponse response=transport(server).execute("GET","/products/search",null,null,null);
+            RawResponse response=transport(server).execute("GET","/products/search",null,null);
             assertEquals(503,response.statusCode);
             assertEquals(1,server.getRequestCount());
         }

@@ -27,7 +27,10 @@ public final class AdminViewModel extends BaseViewModel {
     public void order(long id, ApiCallback<AdminOrder> cb) { api.order(id, cb); }
     public void orderStatus(long id, String status, ApiCallback<AdminOrder> cb) { api.orderStatus(id, status, cb); }
     public void users(String keyword, String status, ApiCallback<List<AdminCustomer>> cb) { api.users(keyword, status, cb); }
-    public void dashboard(ApiCallback<JSONObject> cb) { api.dashboard(cb); }
+    public void saveCategory(long id, String name, String newImage, boolean removeImage, ApiCallback<AdminCategory> cb) {
+        api.saveCategory(id, name, newImage, removeImage, cb);
+    }
+    public void deleteCategory(long id, ApiCallback<Void> cb) { api.deleteCategory(id, cb); }
     public static final class Catalog {
         public List<AdminCategory> categories;
         public List<AdminProduct> products;
@@ -37,6 +40,10 @@ public final class AdminViewModel extends BaseViewModel {
         public AdminCustomer user;
         public JSONObject stats;
         public List<AdminOrder> orders;
+    }
+    public static final class Dashboard {
+        public JSONObject stats;
+        public JSONArray lowStock;
     }
     public static final class Revenue {
         public JSONObject dashboard;
@@ -69,6 +76,14 @@ public final class AdminViewModel extends BaseViewModel {
             try { result.user = AdminCustomer.fromJson(data.getJSONObject("user")); result.stats = data.getJSONObject("stats"); }
             catch (JSONException e) { cb.onError("Dữ liệu người dùng không hợp lệ", -1); return; }
             api.orders(null, id, then(cb, orders -> { result.orders = orders; cb.onSuccess(result); }));
+        }));
+    }
+    /** Số liệu tổng quan + danh sách sản phẩm còn ≤ threshold cái. */
+    public void dashboard(int lowStockThreshold, ApiCallback<Dashboard> cb) {
+        Dashboard result = new Dashboard();
+        api.dashboard(then(cb, stats -> {
+            result.stats = stats;
+            api.lowStock(lowStockThreshold, then(cb, low -> { result.lowStock = low; cb.onSuccess(result); }));
         }));
     }
     public void revenue(ApiCallback<Revenue> cb) {

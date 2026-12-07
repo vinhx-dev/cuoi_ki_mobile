@@ -29,6 +29,7 @@ public class AdminProductsFragment extends AdminFragment {
         });
         AdminUi.watch(search, this::render);
         view.findViewById(R.id.btnAddProduct).setOnClickListener(v -> AdminRouter.toAdminProductForm(this, 0));
+        view.findViewById(R.id.btnCategories).setOnClickListener(v -> AdminRouter.toAdminCategories(this));
     }
     @Override protected void refresh() {
         this.<AdminViewModel.Catalog>load(adminViewModel::catalog, data -> {

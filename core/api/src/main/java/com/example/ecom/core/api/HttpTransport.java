@@ -11,7 +11,7 @@ public class HttpTransport implements ApiTransport {
  private final String baseUrl;
  public HttpTransport(android.content.Context context) {this(AuthNetwork.get(context).client,ApiConfig.BASE_URL);}
  HttpTransport(OkHttpClient client,String baseUrl) {this.client=client;this.baseUrl=baseUrl;}
- @Override public RawResponse execute(String method,String path,Map<String,String> query,RequestBody body,String token) throws Exception {
+ @Override public RawResponse execute(String method,String path,Map<String,String> query,RequestBody body) throws Exception {
   HttpUrl.Builder url=HttpUrl.get(baseUrl.replaceAll("/+$", "")+path).newBuilder();
   if(query!=null)for(Map.Entry<String,String> e:query.entrySet())if(e.getValue()!=null)url.addQueryParameter(e.getKey(),e.getValue());
   okhttp3.RequestBody payload=null;
